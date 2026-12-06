@@ -1,0 +1,15 @@
+DEPTH = 4096; % Memory depth and width are required %
+WIDTH = 12; % Enter decimal numbers for each %
+ADDRESS_RADIX = HEX; % Address and value radixes are optional %
+DATA_RADIX = HEX; % Enter BIN, DEC, HEX, or OCT; unless %
+% otherwise specified, radixes = HEX %
+-- Specify values for addresses, which can be single address or range
+CONTENT
+BEGIN
+[0..1] : 0;
+[2..9] : 2F0;
+[A..5DB] : 5FA;
+[800..801] : 5A3;
+[802..809] : 347;
+[80A..DDB] : 219;
+END ; % You must have END statement! %

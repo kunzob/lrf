@@ -1,0 +1,250 @@
+# -------------------------------------------------------------------------- #
+#
+# Copyright (C) 2018  Intel Corporation. All rights reserved.
+# Your use of Intel Corporation's design tools, logic functions 
+# and other software and tools, and its AMPP partner logic 
+# functions, and any output files from any of the foregoing 
+# (including device programming or simulation files), and any 
+# associated documentation or information are expressly subject 
+# to the terms and conditions of the Intel Program License 
+# Subscription Agreement, the Intel Quartus Prime License Agreement,
+# the Intel FPGA IP License Agreement, or other applicable license
+# agreement, including, without limitation, that your use is for
+# the sole purpose of programming logic devices manufactured by
+# Intel and sold by Intel or its authorized distributors.  Please
+# refer to the applicable agreement for further details.
+#
+# -------------------------------------------------------------------------- #
+#
+# Quartus Prime
+# Version 18.1.0 Build 625 09/12/2018 SJ Standard Edition
+# Date created = 10:18:21  October 30, 2025
+#
+# -------------------------------------------------------------------------- #
+#
+# Notes:
+#
+# 1) The default values for assignments are stored in the file:
+#		rpb_top_assignment_defaults.qdf
+#    If this file doesn't exist, see file:
+#		assignment_defaults.qdf
+#
+# 2) Altera recommends that you do not modify this file. This
+#    file is updated automatically by the Quartus Prime software
+#    and any changes you make may be lost or overwritten.
+#
+# -------------------------------------------------------------------------- #
+
+
+set_global_assignment -name FAMILY "Cyclone V"
+set_global_assignment -name DEVICE 5CSXFC6C6U23I7
+set_global_assignment -name TOP_LEVEL_ENTITY rpb_top
+set_global_assignment -name ORIGINAL_QUARTUS_VERSION 18.1.0
+set_global_assignment -name PROJECT_CREATION_TIME_DATE "10:18:21  OCTOBER 30, 2025"
+set_global_assignment -name LAST_QUARTUS_VERSION "18.1.0 Standard Edition"
+set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
+set_global_assignment -name MIN_CORE_JUNCTION_TEMP "-40"
+set_global_assignment -name MAX_CORE_JUNCTION_TEMP 100
+set_global_assignment -name ERROR_CHECK_FREQUENCY_DIVISOR 256
+set_global_assignment -name PARTITION_NETLIST_TYPE SOURCE -section_id Top
+set_global_assignment -name PARTITION_FITTER_PRESERVATION_LEVEL PLACEMENT_AND_ROUTING -section_id Top
+set_global_assignment -name PARTITION_COLOR 16764057 -section_id Top
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to BD_RESETn_PI
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_S5_BME_CS_PO
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_SPI_SCLK_PO
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_SPI_SDI_PO
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_SPI_SDO_PI
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to F_SPI_SDO_PI
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to OSC_CLK_50M_PI
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to UART_RX_PI
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to UART_TX_PO
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to UART2_RX_PI
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to UART2_TX_PO
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_PMON_I2C0_SCLK
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_PMON_I2C0_SDAT
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_RS422_232_TX
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_RS422_232_TX_DE
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_RS422_232_REN
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_RS422_232_RX
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_RS422_232_RX2
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to F_RS422_232_RX2
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_RS422_232_SHDNN
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_RS422_232_SLEWN
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_RS422_232_TDTX_TERM
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_RS422_232_TERM
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_RS422_232_SEL
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_RS422_232_FULLN
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_TPS2115_STAT
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_PWR_SAFE
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_RS232_422_SEL
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to F_RS232_422_SEL
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_S4_DAC_CS
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_S6_DAC_RSTN
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to F_S6_DAC_RSTN
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_S6_DAC_TRG
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to F_S6_DAC_TRG
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_RESETN
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_TXB_RS232_RxD
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_TXB_RS232_TxD
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_SHOT_TRG_IN
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_LASING_LOCK
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_READY
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_ALARM
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_TU_5V_EN
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_RU_3_3V_EN
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_RU_5V_EN
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_RU_N5V_EN
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_SWDIO
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_SWDCLK
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_SW_SHUTDOWN
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to USER_LED_HPS[0]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to USER_LED_HPS[1]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to USER_LED_HPS[2]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to USER_LED_HPS[3]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to TEST_SW_DBG[0]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to TEST_SW_DBG[1]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to TEST_SW_DBG[2]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to TEST_SW_DBG[3]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to PCB_VER_PI[0]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to PCB_VER_PI[1]
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to PCB_VER_PI[2]
+set_instance_assignment -name IO_STANDARD "1.8 V" -to DAC_DB[13]
+set_instance_assignment -name IO_STANDARD "1.8 V" -to DAC_DB[12]
+set_instance_assignment -name IO_STANDARD "1.8 V" -to DAC_DB[11]
+set_instance_assignment -name IO_STANDARD "1.8 V" -to DAC_DB[10]
+set_instance_assignment -name IO_STANDARD "1.8 V" -to DAC_DB[9]
+set_instance_assignment -name IO_STANDARD "1.8 V" -to DAC_DB[8]
+set_instance_assignment -name IO_STANDARD "1.8 V" -to DAC_DB[7]
+set_instance_assignment -name IO_STANDARD "1.8 V" -to DAC_DB[6]
+set_instance_assignment -name IO_STANDARD "1.8 V" -to DAC_DB[5]
+set_instance_assignment -name IO_STANDARD "1.8 V" -to DAC_DB[4]
+set_instance_assignment -name IO_STANDARD "1.8 V" -to DAC_DB[3]
+set_instance_assignment -name IO_STANDARD "1.8 V" -to DAC_DB[2]
+set_instance_assignment -name IO_STANDARD "1.8 V" -to DAC_DB[1]
+set_instance_assignment -name IO_STANDARD "1.8 V" -to DAC_DB[0]
+set_instance_assignment -name IO_STANDARD "1.8 V" -to DAC_DB
+set_instance_assignment -name IO_STANDARD "1.8 V" -to F_AD9717_CLK
+set_instance_assignment -name IO_STANDARD "1.8 V" -to F_AD9717_SCLK
+set_instance_assignment -name IO_STANDARD "1.8 V" -to F_AD9717_SDIO
+set_instance_assignment -name IO_STANDARD "1.8 V" -to F_S6_AD9717_CS
+set_instance_assignment -name IO_STANDARD "1.8 V" -to F_S6_AD9717_RESET
+set_instance_assignment -name IO_STANDARD LVDS -to F_ADC_MP572_LE_PI
+set_location_assignment PIN_Y17 -to F_ADC_MP572_LE_PI
+set_location_assignment PIN_Y18 -to "F_ADC_MP572_LE_PI(n)"
+set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to RSV_SHT_TRG_PI
+set_location_assignment PIN_Y24 -to RSV_SHT_TRG_PI
+set_location_assignment PIN_AG23 -to BD_RESETn_PI
+set_location_assignment PIN_V11 -to OSC_CLK_50M_PI
+set_location_assignment PIN_AH4 -to UART_TX_PO
+set_location_assignment PIN_AG5 -to UART_RX_PI
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to UART_RX_PI
+set_location_assignment PIN_AF4 -to UART2_TX_PO
+set_location_assignment PIN_AE4 -to UART2_RX_PI
+set_location_assignment PIN_AG28 -to F_SPI_SCLK_PO
+set_location_assignment PIN_AF25 -to F_SPI_SDI_PO
+set_location_assignment PIN_AF28 -to F_SPI_SDO_PI
+set_location_assignment PIN_AF27 -to F_S5_BME_CS_PO
+set_location_assignment PIN_AG25 -to F_PMON_I2C0_SCLK
+set_location_assignment PIN_AH27 -to F_PMON_I2C0_SDAT
+set_location_assignment PIN_AF13 -to F_RS422_232_TX
+set_location_assignment PIN_AG8 -to F_RS422_232_TX_DE
+set_location_assignment PIN_AG13 -to F_RS422_232_REN
+set_location_assignment PIN_U13 -to F_RS422_232_RX
+set_location_assignment PIN_AH8 -to F_RS422_232_RX2
+set_location_assignment PIN_AG9 -to F_RS422_232_SHDNN
+set_location_assignment PIN_AH9 -to F_RS422_232_SLEWN
+set_location_assignment PIN_AE15 -to F_RS422_232_TDTX_TERM
+set_location_assignment PIN_AG10 -to F_RS422_232_TERM
+set_location_assignment PIN_AF15 -to F_RS422_232_SEL
+set_location_assignment PIN_AH11 -to F_RS422_232_FULLN
+set_location_assignment PIN_AH12 -to F_TPS2115_STAT
+set_location_assignment PIN_AF17 -to F_PWR_SAFE
+set_location_assignment PIN_V13 -to F_RS232_422_SEL
+set_location_assignment PIN_AG15 -to F_S4_DAC_CS
+set_location_assignment PIN_AD17 -to F_S6_DAC_RSTN
+set_location_assignment PIN_AH18 -to F_S6_DAC_TRG
+set_location_assignment PIN_AD19 -to F_RESETN
+set_location_assignment PIN_AE19 -to F_TXB_RS232_RxD
+set_location_assignment PIN_AA18 -to F_TXB_RS232_TxD
+set_location_assignment PIN_AA19 -to F_SHOT_TRG_IN
+set_location_assignment PIN_AG18 -to F_LASING_LOCK
+set_location_assignment PIN_AH19 -to F_READY
+set_location_assignment PIN_AD20 -to F_ALARM
+set_location_assignment PIN_AE20 -to F_TU_5V_EN
+set_location_assignment PIN_AG20 -to F_RU_3_3V_EN
+set_location_assignment PIN_AF20 -to F_RU_5V_EN
+set_location_assignment PIN_AF21 -to F_RU_N5V_EN
+set_location_assignment PIN_AH22 -to F_SWDIO
+set_location_assignment PIN_AF23 -to F_SWDCLK
+set_location_assignment PIN_AG21 -to F_SW_SHUTDOWN
+set_location_assignment PIN_AG26 -to USER_LED_HPS[0]
+set_location_assignment PIN_AE24 -to USER_LED_HPS[1]
+set_location_assignment PIN_AC23 -to USER_LED_HPS[2]
+set_location_assignment PIN_AH26 -to USER_LED_HPS[3]
+set_location_assignment PIN_T12 -to TEST_SW_DBG[0]
+set_location_assignment PIN_AH2 -to TEST_SW_DBG[1]
+set_location_assignment PIN_T13 -to TEST_SW_DBG[2]
+set_location_assignment PIN_AH3 -to TEST_SW_DBG[3]
+set_location_assignment PIN_AF7 -to PCB_VER_PI[0]
+set_location_assignment PIN_AF10 -to PCB_VER_PI[1]
+set_location_assignment PIN_AG6 -to PCB_VER_PI[2]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to PCB_VER_PI[0]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to PCB_VER_PI[1]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to PCB_VER_PI[2]
+set_location_assignment PIN_Y8 -to DAC_DB[13]
+set_location_assignment PIN_Y4 -to DAC_DB[12]
+set_location_assignment PIN_W8 -to DAC_DB[11]
+set_location_assignment PIN_Y5 -to DAC_DB[10]
+set_location_assignment PIN_T8 -to DAC_DB[9]
+set_location_assignment PIN_AB4 -to DAC_DB[8]
+set_location_assignment PIN_U9 -to DAC_DB[7]
+set_location_assignment PIN_AA4 -to DAC_DB[6]
+set_location_assignment PIN_V10 -to DAC_DB[5]
+set_location_assignment PIN_AD4 -to DAC_DB[4]
+set_location_assignment PIN_AC4 -to DAC_DB[3]
+set_location_assignment PIN_U10 -to DAC_DB[2]
+set_location_assignment PIN_AA11 -to DAC_DB[1]
+set_location_assignment PIN_AE6 -to DAC_DB[0]
+set_location_assignment PIN_E8 -to F_AD9717_CLK
+set_location_assignment PIN_D8 -to F_AD9717_SCLK
+set_location_assignment PIN_E11 -to F_AD9717_SDIO
+set_location_assignment PIN_D11 -to F_S6_AD9717_CS
+set_location_assignment PIN_Y11 -to F_S6_AD9717_RESET
+set_global_assignment -name POWER_PRESET_COOLING_SOLUTION "23 MM HEAT SINK WITH 200 LFPM AIRFLOW"
+set_global_assignment -name POWER_BOARD_THERMAL_MODEL "NONE (CONSERVATIVE)"
+set_instance_assignment -name GLOBAL_SIGNAL "GLOBAL CLOCK" -to pll_37_5m_p0_clk
+set_instance_assignment -name GLOBAL_SIGNAL "GLOBAL CLOCK" -to pll_37_5m_p90_clk
+set_instance_assignment -name GLOBAL_SIGNAL "GLOBAL CLOCK" -to pll_37_5m_p180_clk
+set_instance_assignment -name GLOBAL_SIGNAL "GLOBAL CLOCK" -to pll_37_5m_p270_clk
+set_instance_assignment -name GLOBAL_SIGNAL "GLOBAL CLOCK" -to pll_75m_clk
+set_instance_assignment -name GLOBAL_SIGNAL "GLOBAL CLOCK" -to pll_150m_clk
+set_instance_assignment -name GLOBAL_SIGNAL "GLOBAL CLOCK" -to pll_37_5m_sel_clk
+set_global_assignment -name VHDL_FILE src/rpb_top.vhd
+set_global_assignment -name QIP_FILE src/pll/pll_75m_4p.qip
+set_global_assignment -name QIP_FILE Nios_system/synthesis/Nios_system.qip
+set_global_assignment -name VHDL_FILE src/spi_block.vhd
+set_global_assignment -name VHDL_FILE src/t_spi_block.vhd
+set_global_assignment -name QIP_FILE software/rpb/mem_init/meminit.qip
+set_global_assignment -name VHDL_FILE src/bnd_test_block.vhd
+set_global_assignment -name VHDL_FILE src/reset_n_clock.vhd
+set_global_assignment -name VHDL_FILE src/pkg_rpb.vhd
+set_global_assignment -name VHDL_FILE src/nosreg_block.vhd
+set_global_assignment -name VHDL_FILE src/nioscpu_block.vhd
+set_global_assignment -name VHDL_FILE src/i2c_block.vhd
+set_global_assignment -name QIP_FILE src/dpram/dpram_a15d32.qip
+set_global_assignment -name QIP_FILE src/dpram/dpram_a14d32.qip
+set_global_assignment -name QIP_FILE src/dpram/dpram_a12d64_2p.qip
+set_global_assignment -name QIP_FILE src/pll/pll_150m.qip
+set_global_assignment -name SIP_FILE src/pll/pll_150m.sip
+set_global_assignment -name VHDL_FILE src/test_sig_block.vhd
+set_global_assignment -name TIMING_ANALYZER_MULTICORNER_ANALYSIS ON
+set_global_assignment -name SMART_RECOMPILE OFF
+set_global_assignment -name AUTO_EXPORT_VER_COMPATIBLE_DB ON
+set_global_assignment -name SAVE_DISK_SPACE OFF
+set_instance_assignment -name IO_STANDARD LVDS -to F_S6_DAC_CLK
+set_location_assignment PIN_AB26 -to F_S6_DAC_CLK
+set_location_assignment PIN_AA26 -to "F_S6_DAC_CLK(n)"
+set_global_assignment -name QIP_FILE src/rom/rom_a12_d12.qip
+set_global_assignment -name QIP_FILE src/pll/pll_75m.qip
+set_global_assignment -name SIP_FILE src/pll/pll_75m.sip
+set_instance_assignment -name PARTITION_HIERARCHY root_partition -to | -section_id Top

@@ -1,0 +1,22 @@
+# Quartus / Nios generated output (rebuilt; releases are archived in C:\rpb\releases)
+rpb/db/
+rpb/incremental_db/
+rpb/greybox_tmp/
+rpb/.qsys_edit/
+rpb/output_files/
+rpb/*.qws
+rpb/onchip_memory2_0.hex
+rpb/c5_pin_model_dump.txt
+rpb/software/rpb/obj/
+rpb/software/rpb/mem_init/
+rpb/software/rpb/*.elf
+rpb/software/rpb/*.map
+rpb/software/rpb/*.objdump
+rpb/software/rpb_bsp/obj/
+rpb/software/rpb_bsp/*.a
+*.log
+*.bak
+*.sof
+*.jic
+*.rbf
+*.pof

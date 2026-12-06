@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<simPackage>
+ <file path="pll_75m_sim/pll_75m.vho" type="VHDL" />
+ <topLevel name="pll_75m" />
+ <deviceFamily name="cyclonev" />
+</simPackage>

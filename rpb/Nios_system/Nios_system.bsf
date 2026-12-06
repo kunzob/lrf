@@ -1,0 +1,140 @@
+/*
+WARNING: Do NOT edit the input and output ports in this file in a text
+editor if you plan to continue editing the block that represents it in
+the Block Editor! File corruption is VERY likely to occur.
+*/
+/*
+Copyright (C) 2018  Intel Corporation. All rights reserved.
+Your use of Intel Corporation's design tools, logic functions 
+and other software and tools, and its AMPP partner logic 
+functions, and any output files from any of the foregoing 
+(including device programming or simulation files), and any 
+associated documentation or information are expressly subject 
+to the terms and conditions of the Intel Program License 
+Subscription Agreement, the Intel Quartus Prime License Agreement,
+the Intel FPGA IP License Agreement, or other applicable license
+agreement, including, without limitation, that your use is for
+the sole purpose of programming logic devices manufactured by
+Intel and sold by Intel or its authorized distributors.  Please
+refer to the applicable agreement for further details.
+*/
+(header "symbol" (version "1.1"))
+(symbol
+	(rect 0 0 464 360)
+	(text "Nios_system" (rect 194 -1 248 11)(font "Arial" (font_size 10)))
+	(text "inst" (rect 8 344 20 356)(font "Arial" ))
+	(port
+		(pt 0 88)
+		(input)
+		(text "NP_0_avalon_slave1_readdata[31..0]" (rect 0 0 149 12)(font "Arial" (font_size 8)))
+		(text "NP_0_avalon_slave1_readdata[31..0]" (rect 4 77 208 88)(font "Arial" (font_size 8)))
+		(line (pt 0 88)(pt 192 88)(line_width 3))
+	)
+	(port
+		(pt 0 232)
+		(input)
+		(text "clk_0" (rect 0 0 21 12)(font "Arial" (font_size 8)))
+		(text "clk_0" (rect 4 221 34 232)(font "Arial" (font_size 8)))
+		(line (pt 0 232)(pt 192 232)(line_width 1))
+	)
+	(port
+		(pt 0 272)
+		(input)
+		(text "reset_n" (rect 0 0 30 12)(font "Arial" (font_size 8)))
+		(text "reset_n" (rect 4 261 46 272)(font "Arial" (font_size 8)))
+		(line (pt 0 272)(pt 192 272)(line_width 1))
+	)
+	(port
+		(pt 0 312)
+		(input)
+		(text "rxd_to_the_uart_0" (rect 0 0 75 12)(font "Arial" (font_size 8)))
+		(text "rxd_to_the_uart_0" (rect 4 301 106 312)(font "Arial" (font_size 8)))
+		(line (pt 0 312)(pt 192 312)(line_width 1))
+	)
+	(port
+		(pt 0 72)
+		(output)
+		(text "NP_0_avalon_slave1_address[15..0]" (rect 0 0 147 12)(font "Arial" (font_size 8)))
+		(text "NP_0_avalon_slave1_address[15..0]" (rect 4 61 202 72)(font "Arial" (font_size 8)))
+		(line (pt 0 72)(pt 192 72)(line_width 3))
+	)
+	(port
+		(pt 0 104)
+		(output)
+		(text "NP_0_avalon_slave1_writedata[31..0]" (rect 0 0 149 12)(font "Arial" (font_size 8)))
+		(text "NP_0_avalon_slave1_writedata[31..0]" (rect 4 93 214 104)(font "Arial" (font_size 8)))
+		(line (pt 0 104)(pt 192 104)(line_width 3))
+	)
+	(port
+		(pt 0 120)
+		(output)
+		(text "NP_0_avalon_slave1_chipselect_n" (rect 0 0 140 12)(font "Arial" (font_size 8)))
+		(text "NP_0_avalon_slave1_chipselect_n" (rect 4 109 190 120)(font "Arial" (font_size 8)))
+		(line (pt 0 120)(pt 192 120)(line_width 1))
+	)
+	(port
+		(pt 0 136)
+		(output)
+		(text "NP_0_avalon_slave1_read_n" (rect 0 0 120 12)(font "Arial" (font_size 8)))
+		(text "NP_0_avalon_slave1_read_n" (rect 4 125 154 136)(font "Arial" (font_size 8)))
+		(line (pt 0 136)(pt 192 136)(line_width 1))
+	)
+	(port
+		(pt 0 152)
+		(output)
+		(text "NP_0_avalon_slave1_write_n" (rect 0 0 120 12)(font "Arial" (font_size 8)))
+		(text "NP_0_avalon_slave1_write_n" (rect 4 141 160 152)(font "Arial" (font_size 8)))
+		(line (pt 0 152)(pt 192 152)(line_width 1))
+	)
+	(port
+		(pt 0 192)
+		(output)
+		(text "NP_0_reset_sink1_reset_n" (rect 0 0 110 12)(font "Arial" (font_size 8)))
+		(text "NP_0_reset_sink1_reset_n" (rect 4 181 148 192)(font "Arial" (font_size 8)))
+		(line (pt 0 192)(pt 192 192)(line_width 1))
+	)
+	(port
+		(pt 0 328)
+		(output)
+		(text "txd_from_the_uart_0" (rect 0 0 87 12)(font "Arial" (font_size 8)))
+		(text "txd_from_the_uart_0" (rect 4 317 118 328)(font "Arial" (font_size 8)))
+		(line (pt 0 328)(pt 192 328)(line_width 1))
+	)
+	(drawing
+		(text "NP_0_avalon_slave1" (rect 73 43 254 99)(font "Arial" (color 128 0 0)(font_size 9)))
+		(text "address" (rect 197 67 436 144)(font "Arial" (color 0 0 0)))
+		(text "readdata" (rect 197 83 442 176)(font "Arial" (color 0 0 0)))
+		(text "writedata" (rect 197 99 448 208)(font "Arial" (color 0 0 0)))
+		(text "chipselect_n" (rect 197 115 466 240)(font "Arial" (color 0 0 0)))
+		(text "read_n" (rect 197 131 430 272)(font "Arial" (color 0 0 0)))
+		(text "write_n" (rect 197 147 436 304)(font "Arial" (color 0 0 0)))
+		(text "NP_0_reset_sink1" (rect 86 163 268 339)(font "Arial" (color 128 0 0)(font_size 9)))
+		(text "reset_n" (rect 197 187 436 384)(font "Arial" (color 0 0 0)))
+		(text "clk_0_clk_in" (rect 120 203 312 419)(font "Arial" (color 128 0 0)(font_size 9)))
+		(text "clk" (rect 197 227 412 464)(font "Arial" (color 0 0 0)))
+		(text "clk_0_clk_in_reset" (rect 82 243 272 499)(font "Arial" (color 128 0 0)(font_size 9)))
+		(text "reset_n" (rect 197 267 436 544)(font "Arial" (color 0 0 0)))
+		(text "uart_0_external_connection" (rect 32 283 220 579)(font "Arial" (color 128 0 0)(font_size 9)))
+		(text "rxd" (rect 197 307 412 624)(font "Arial" (color 0 0 0)))
+		(text "txd" (rect 197 323 412 656)(font "Arial" (color 0 0 0)))
+		(text " Nios_system " (rect 404 344 886 698)(font "Arial" ))
+		(line (pt 192 32)(pt 272 32)(line_width 1))
+		(line (pt 272 32)(pt 272 344)(line_width 1))
+		(line (pt 192 344)(pt 272 344)(line_width 1))
+		(line (pt 192 32)(pt 192 344)(line_width 1))
+		(line (pt 193 52)(pt 193 156)(line_width 1))
+		(line (pt 194 52)(pt 194 156)(line_width 1))
+		(line (pt 193 172)(pt 193 196)(line_width 1))
+		(line (pt 194 172)(pt 194 196)(line_width 1))
+		(line (pt 193 212)(pt 193 236)(line_width 1))
+		(line (pt 194 212)(pt 194 236)(line_width 1))
+		(line (pt 193 252)(pt 193 276)(line_width 1))
+		(line (pt 194 252)(pt 194 276)(line_width 1))
+		(line (pt 193 292)(pt 193 332)(line_width 1))
+		(line (pt 194 292)(pt 194 332)(line_width 1))
+		(line (pt 0 0)(pt 464 0)(line_width 1))
+		(line (pt 464 0)(pt 464 360)(line_width 1))
+		(line (pt 0 360)(pt 464 360)(line_width 1))
+		(line (pt 0 0)(pt 0 360)(line_width 1))
+	)
+)

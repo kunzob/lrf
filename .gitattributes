@@ -1,0 +1,2 @@
+# Keep file bytes and line endings exactly as imported (Quartus/Nios files are CRLF).
+* -text
