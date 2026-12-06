@@ -20,3 +20,6 @@ rpb/software/rpb_bsp/*.a
 *.jic
 *.rbf
 *.pof
+rpb/software/rpb/version.h
+build_logs/
+rpb/LRF_RPB_*.cof

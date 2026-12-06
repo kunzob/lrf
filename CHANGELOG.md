@@ -2,8 +2,12 @@
 
 ## [Unreleased]
 
+### Added (feature/version-report)
+- `VSN` prints a new last line `FW Version, X.Y.Z (<git hash>, <build date> <time>)`; `-dirty` marks a build from uncommitted changes.
+- Firmware version constants `FW_VER_MAJOR/MINOR/PATCH` in `main.H` (now 1.1.0); the existing `Nios Version` line shows the same number (was fixed 0.0.1).
+- `tools/build.sh`: one-command software build; output named `LRF_RPB_v<ver>_<yymmdd>_<hash>.sof/.jic`.
+
 Planned, each on its own feature branch from v1.0.0:
-- `feature/version-report` – firmware reports version, build date and Git hash.
 - `feature/lrf-protocol` – LRF 6019 `>LM` host protocol (AC/NA/`<`/`!`, checksum), `Mt` (0–8), `Md`, `Mf`, Normal/Standby/Off modes, `<` at boot. Source: work of 2026-12-07 in `tdc_diagnosis\261203_lrf_fw_base` (written on the 261203 parent, must be re-applied on v1.0.0).
 - `feature/booting-port` – features of `261203_BOOTING_NOM_BIAS_ON_OFF`: IBIT/PBIT, automatic start-up, multi-group LAS, per-group TXM/RXM power, receiver profiles, LT3482 shutdown with the rails.
 - Issue: Excelitas 4 TEMP ERR (BME280 ID reads 0xE0, expected 0x60) – unresolved.

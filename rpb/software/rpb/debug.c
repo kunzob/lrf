@@ -408,6 +408,9 @@ void bd_version(void)
 	rsPutnPort0(out_str) ;	
 	sprintf(out_str, "\r Nios Version, %01X.%01X.%01X ", NIOS_VER_H, NIOS_VER_M, NIOS_VER_L );
 	rsPutnPort0(out_str) ;	
+	sprintf(out_str, "\n\r FW Version, %u.%u.%u (%s, %s %s)\n", FW_VER_MAJOR, FW_VER_MINOR,
+	        FW_VER_PATCH, FW_GIT_HASH, __DATE__, __TIME__);
+	rsPutnPort0(out_str) ;
 	waiting(1000) ;
 }
 
