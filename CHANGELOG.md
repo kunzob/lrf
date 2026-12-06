@@ -7,6 +7,10 @@
 - Firmware version constants `FW_VER_MAJOR/MINOR/PATCH` in `main.H` (now 1.1.0); the existing `Nios Version` line shows the same number (was fixed 0.0.1).
 - `tools/build.sh`: one-command software build; output named `LRF_RPB_v<ver>_<yymmdd>_<hash>.sof/.jic`.
 
+### Added (feature/operating-modes)
+- `SBM` Standby (TXM/RXM off, FPGA measurement logic in reset), `NOM` Normal, `OFM` Off via `F_SW_SHUTDOWN` -> STM32L011. Replies `MODE:STANDBY` / `MODE:NORMAL` / `MODE:OFF`.
+- In Standby only `FLAS` and `NOM` run; every other command (`OFM` and `SBM` included) replies `STANDBY: CMD BLOCKED` (manual: Standby -> Off only by PWR_SAFE). After `OFM` all commands are ignored until power is removed.
+
 Planned, each on its own feature branch from v1.0.0:
 - `feature/lrf-protocol` – LRF 6019 `>LM` host protocol (AC/NA/`<`/`!`, checksum), `Mt` (0–8), `Md`, `Mf`, Normal/Standby/Off modes, `<` at boot. Source: work of 2026-12-07 in `tdc_diagnosis\261203_lrf_fw_base` (written on the 261203 parent, must be re-applied on v1.0.0).
 - `feature/booting-port` – features of `261203_BOOTING_NOM_BIAS_ON_OFF`: IBIT/PBIT, automatic start-up, multi-group LAS, per-group TXM/RXM power, receiver profiles, LT3482 shutdown with the rails.

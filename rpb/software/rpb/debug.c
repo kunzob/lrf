@@ -67,6 +67,73 @@ void displayPROMPT(void)
 	rsPutnPort0("\n\r-> ");
 }
 
+/* ---------------------------------------------------------------------
+ *  Operating modes (LRF 6019 manual 6.1 / 5.8)
+ *
+ *  SBM  Normal  -> Standby : TXM/RXM off, FPGA measurement logic in reset
+ *                            (PWR_SAVE_CS = 0x0000). Nios + UART keep running.
+ *  NOM  Standby -> Normal  : logic released (PWR_SAVE_CS = 0x0001);
+ *                            TXM/RXM stay off until the next measurement.
+ *  OFM  Normal  -> Off     : F_SW_SHUTDOWN = 0, the STM32L011 cuts the FPGA
+ *                            power. Refused in Standby (manual: Standby -> Off
+ *                            only by a PWR_SAFE rising edge).
+ *  NOM in Normal            : reply only, no change.
+ *
+ *  In Standby only FLAS and NOM run; every other command (OFM and SBM
+ *  included) gets "STANDBY: CMD BLOCKED".
+ *  After OFM every command is ignored until the power is removed.
+ *  Power-up and wake-up from Off always start in Normal.
+ * ------------------------------------------------------------------- */
+#define OPM_NORMAL   0u
+#define OPM_STANDBY  1u
+#define OPM_OFF      2u     /* shutdown requested, waiting for power loss */
+
+static unsigned int opm = OPM_NORMAL;
+
+/* Commands that may run in Standby. */
+static const char *const standby_allowed[] = { "FLAS", "NOM" };
+
+/* Returns 1 when the command may run in the current mode. */
+static int opmode_gate(unsigned char *cmd)
+{
+    unsigned int i;
+
+    if (opm == OPM_OFF) return 0;                /* ignore everything */
+    if (opm != OPM_STANDBY) return 1;
+    for (i = 0u; i < sizeof(standby_allowed) / sizeof(standby_allowed[0]); ++i)
+        if (str_cmp(cmd, (unsigned char *)standby_allowed[i]) == 0) return 1;
+    rsPutnPort0((alt_u8 *)"\n\rSTANDBY: CMD BLOCKED\n");
+    return 0;
+}
+
+static void opmode_standby(void)
+{
+    if (opm != OPM_STANDBY) {
+        bp_write(PWR_SAVE_CS, 0x0u);       /* rails off + pwr_fpga_save = 0 */
+        opm = OPM_STANDBY;
+    }
+    rsPutnPort0((alt_u8 *)"\n\rMODE:STANDBY\n");
+}
+
+static void opmode_normal(void)
+{
+    if (opm == OPM_STANDBY) {
+        bp_write(PWR_SAVE_CS, 0x1u);       /* release logic, rails stay off */
+        opm = OPM_NORMAL;
+    }
+    rsPutnPort0((alt_u8 *)"\n\rMODE:NORMAL\n");
+}
+
+static void opmode_off(void)
+{
+    /* Only reached in Normal (the gate blocks OFM in Standby). */
+    rsPutnPort0((alt_u8 *)"\n\rMODE:OFF\n");
+    waiting(1000);                         /* let the reply leave the UART */
+    opm = OPM_OFF;
+    bp_write(PWR_SAVE_CS, 0x1u);           /* TXM/RXM off first */
+    bp_write(SW_ST_DOWN_CS, 0x0u);         /* F_SW_SHUTDOWN low -> MCU cuts power */
+}
+
 void debug_HANDLER(void)
 {
 	alt_u8	i = 0;
@@ -112,6 +179,10 @@ void debug_HANDLER(void)
 		} else
 		{
 			if (0 == debug_st.argc) ;
+			else if (!opmode_gate(debug_st.argv[0])) ;	// operating modes (see above)
+			else if (str_cmp(debug_st.argv[0], "SBM") == 0) opmode_standby();
+			else if (str_cmp(debug_st.argv[0], "NOM") == 0) opmode_normal();
+			else if (str_cmp(debug_st.argv[0], "OFM") == 0) opmode_off();
 			else if (str_cmp(debug_st.argv[0], "LAS") == 0) lasing_start() ;
 			else if (str_cmp(debug_st.argv[0], "INIT") == 0) initialize_TXM_RXM();
 			else if (str_cmp(debug_st.argv[0], "STT") == 0) test_start() ;
