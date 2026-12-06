@@ -135,6 +135,21 @@ static void opmode_off(void)
     bp_write(SW_ST_DOWN_CS, 0x0u);         /* F_SW_SHUTDOWN low -> MCU cuts power */
 }
 
+/* ---------------------------------------------------------------------
+ *  FLAS  Fake range request (LRF 6019 manual 6.5.2). No laser, no
+ *  hardware access; allowed in Standby. Same output format as LAS/MAX.
+ *  Fixed values: 123 m (manual's first fake target 123.40 m), count 0x5DC.
+ * ------------------------------------------------------------------- */
+#define FLAS_TD   123u
+#define FLAS_TDC  0x5DCu
+
+static void fake_range(void)
+{
+    unsigned char out_str[32];
+    sprintf((char *)out_str, "\n\rTD:%u, TDC:%x\n", FLAS_TD, FLAS_TDC);
+    rsPutnPort0(out_str);
+}
+
 void debug_HANDLER(void)
 {
 	alt_u8	i = 0;
@@ -184,6 +199,7 @@ void debug_HANDLER(void)
 			else if (str_cmp(debug_st.argv[0], "SBM") == 0) opmode_standby();
 			else if (str_cmp(debug_st.argv[0], "NOM") == 0) opmode_normal();
 			else if (str_cmp(debug_st.argv[0], "OFM") == 0) opmode_off();
+			else if (str_cmp(debug_st.argv[0], "FLAS") == 0) fake_range();
 			else if (str_cmp(debug_st.argv[0], "LAS") == 0) lasing_start() ;
 			else if (str_cmp(debug_st.argv[0], "INIT") == 0) initialize_TXM_RXM();
 			else if (str_cmp(debug_st.argv[0], "STT") == 0) test_start() ;
