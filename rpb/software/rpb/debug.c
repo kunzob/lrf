@@ -1,6 +1,7 @@
 #include "main.h"
 
 static int prepare_single_shot(void);
+static void bit_command(unsigned int which);
 static int accumulate(void);
 static int parse_hex_word(const unsigned char *text, unsigned int max_digits, unsigned int *value);
 void clear_U0struct(void)
@@ -230,6 +231,8 @@ void debug_HANDLER(void)
 			else if (str_cmp(debug_st.argv[0], "TXH") == 0) txm_hz_uart1() ; 
 			else if (str_cmp(debug_st.argv[0], "VDT") == 0) volt_detect() ; 		
 			else if (str_cmp(debug_st.argv[0], "VSN") == 0) bd_version() ; 	
+			else if (str_cmp(debug_st.argv[0], "IBIT") == 0) bit_command(1u);
+			else if (str_cmp(debug_st.argv[0], "PBIT") == 0) bit_command(2u);
 			
 			else if (str_cmp(debug_st.argv[0], ">LM") == 0) {
 				if (str_cmp(debug_st.argv[1], "Mt") == 0) {
@@ -977,6 +980,216 @@ static int prepare_single_shot(void)
     bp_write(HZ_TYPE_CS, 0x1Au);
     waiting(9999);
     return 1;
+}
+
+/* ---------------------------------------------------------------------
+ *  IBIT / PBIT  (ported from 261203_BOOTING_NOM_BIAS_ON_OFF lrf_bit.c)
+ *  Run only on command. Rails off (PWR_SAVE_CS = 1): power TXM/RXM,
+ *  write the 25 C APD reference, test, power off again. Rails already
+ *  on (0x1111, e.g. after STT/TMP): test and leave them on.
+ *  Blocked in Standby by the operating-mode gate.
+ *
+ *  LTC2990 single conversion of all channels (mode 0x1F), 70 ms wait,
+ *  read, then continuous mode stopped again (0x5F).
+ *  IBIT byte: 7 VCC 3.3 V | 6 VBAT (V4) | 5 Rx board (V2 and V3)
+ *             4 RAM | 3 flash | 2 RFC | 1 EEPROM | 0 GO (all others 1)
+ *     Bits 3..1 are NOT tested and always read 1: no flash access yet,
+ *     RFC not fitted, no EEPROM. A real flash test is planned.
+ *  RAM: 1 KB pattern test of a static buffer AND a March C- test of the
+ *     free Nios memory between the heap end and 1 KB below the stack
+ *     pointer (margin for interrupts). Size tested is printed as RAM:n.
+ *  PBIT bytes: test1 = UV/OV bits (7 VCC, 6/5 V4 UV/OV, 4/3 V2, 2/1 V3,
+ *     0 V1 UV); test2 = 0xFE | GO.
+ * ------------------------------------------------------------------- */
+extern void usec_timer_start(void);
+extern alt_32 usec_timer_snap(void);
+
+enum { LTC_TEMP, LTC_V1, LTC_V2, LTC_V3, LTC_V4, LTC_VCC, LTC_CHANNELS };
+typedef struct { short count[LTC_CHANNELS]; unsigned char ok[LTC_CHANNELS]; } ltc_sample;
+static volatile alt_u32 bit_ram[256];
+static unsigned int bit_ram_tested_bytes;
+#define VCC_UV 2065
+#define VCC_OV 3145
+#define V1_UV 7373
+#define V2_UV 7749
+#define V2_OV 8565
+#define V3_UV 7783
+#define V3_OV 8601
+#define V4_UV 7783
+#define V4_OV 8601
+#define BIT_STACK_MARGIN 1024u
+
+static void ltc_write_mode(unsigned int mode)
+{
+    /* Existing bridge sends WT twice: CONTROL then TRIGGER. */
+    bp_write(LTC2990_WT_CS, mode);
+    waiting(1000);
+    bp_write(LTC2990_WID_CS, 0u);
+    waiting(1000);
+    bp_write(LTC2990_CMD_CS, 0x9801u);
+    waiting(1000);
+    bp_write(LTC2990_WID_CS, 1u);
+    waiting(1000);
+}
+
+static unsigned int ltc_read_byte(unsigned int reg)
+{
+    bp_write(LTC2990_CMD_CS, 0x9800u | reg);
+    waiting(1000);
+    return bp_read(LTC2990_RD_CS) & 0xFFu;
+}
+
+static void ltc_read_all(ltc_sample *s)
+{
+    unsigned int ch, attempt, m1, m2, low, word;
+    bp_write(LTC2990_WID_CS, 1u);
+    waiting(1000);
+    for (ch = 0u; ch < LTC_CHANNELS; ++ch) {
+        s->count[ch] = 0;
+        s->ok[ch] = 0u;
+        for (attempt = 0u; attempt < 3u; ++attempt) {
+            m1 = ltc_read_byte(0x04u + ch * 2u);
+            low = ltc_read_byte(0x05u + ch * 2u);
+            m2 = ltc_read_byte(0x04u + ch * 2u);
+            if ((m1 & 0x7Fu) != (m2 & 0x7Fu)) continue;
+            word = ((m1 & 0x7Fu) << 8) | low;
+            if (ch == LTC_TEMP) {
+                s->count[ch] = (int)(word & 0x1FFFu);
+                if (word & 0x1000u) s->count[ch] -= 0x2000;
+            } else {
+                s->count[ch] = (word & 0x4000u) ? 0 : (int)(word & 0x3FFFu);
+            }
+            s->ok[ch] = 1u;
+            break;
+        }
+    }
+}
+
+/* March C-: up w0; up r0,w1; up r1,w0; down r0,w1; down r1,w0; down r0;
+ * then an address-dependent pattern. Destroys the region's contents. */
+static int ram_march(volatile alt_u32 *p, unsigned int n)
+{
+    unsigned int i;
+    for (i = 0; i < n; ++i) p[i] = 0u;
+    for (i = 0; i < n; ++i) { if (p[i] != 0u) return 0; p[i] = 0xFFFFFFFFu; }
+    for (i = 0; i < n; ++i) { if (p[i] != 0xFFFFFFFFu) return 0; p[i] = 0u; }
+    for (i = n; i-- > 0u;) { if (p[i] != 0u) return 0; p[i] = 0xFFFFFFFFu; }
+    for (i = n; i-- > 0u;) { if (p[i] != 0xFFFFFFFFu) return 0; p[i] = 0u; }
+    for (i = n; i-- > 0u;) if (p[i] != 0u) return 0;
+    for (i = 0; i < n; ++i) p[i] = ((alt_u32)&p[i]) ^ 0xA5A5A5A5u;
+    for (i = 0; i < n; ++i) if (p[i] != (((alt_u32)&p[i]) ^ 0xA5A5A5A5u)) return 0;
+    for (i = 0; i < n; ++i) p[i] = 0u;
+    return 1;
+}
+
+/* Free memory between the heap end and BIT_STACK_MARGIN below the stack. */
+static int ram_test_free(unsigned int *bytes)
+{
+    volatile char sp_probe = 0;
+    void *brk = sbrk(0);
+    alt_u32 lo, hi;
+    *bytes = 0u;
+    if (brk == (void *)-1) return 0;
+    lo = ((alt_u32)brk + 3u) & ~3u;
+    hi = ((alt_u32)&sp_probe - BIT_STACK_MARGIN) & ~3u;
+    if (hi <= lo + 64u) return 0;          /* no usable gap: report failure */
+    *bytes = hi - lo;
+    return ram_march((volatile alt_u32 *)lo, (hi - lo) / 4u);
+}
+
+static int ram_test(void)
+{
+    unsigned int bytes;
+    int ok = ram_march(bit_ram, 256u);
+    ok = ram_test_free(&bytes) && ok;
+    bit_ram_tested_bytes = bytes + sizeof(bit_ram);
+    return ok;
+}
+
+static int uv_ok(const ltc_sample *s, unsigned int ch, int uv)
+{
+    return s->ok[ch] && s->count[ch] >= uv;
+}
+
+static int ov_ok(const ltc_sample *s, unsigned int ch, int ov)
+{
+    return s->ok[ch] && s->count[ch] <= ov;
+}
+
+static int in_range(const ltc_sample *s, unsigned int ch, int uv, int ov)
+{
+    return uv_ok(s, ch, uv) && ov_ok(s, ch, ov);
+}
+
+static unsigned int ibit_eval(const ltc_sample *s)
+{
+    unsigned int result = 0x0Eu; /* Flash not tested, RFC not fitted, no EEPROM. */
+    if (in_range(s, LTC_VCC, VCC_UV, VCC_OV)) result |= 0x80u;
+    if (in_range(s, LTC_V4, V4_UV, V4_OV)) result |= 0x40u;
+    if (in_range(s, LTC_V2, V2_UV, V2_OV) &&
+        in_range(s, LTC_V3, V3_UV, V3_OV)) result |= 0x20u;
+    if (ram_test()) result |= 0x10u;
+    if (result == 0xFEu) result |= 1u;
+    return result;
+}
+
+static void pbit_eval(const ltc_sample *s, unsigned int *test1, unsigned int *test2)
+{
+    unsigned int result = 0u;
+    if (in_range(s, LTC_VCC, VCC_UV, VCC_OV)) result |= 0x80u;
+    if (uv_ok(s, LTC_V4, V4_UV)) result |= 0x40u;
+    if (ov_ok(s, LTC_V4, V4_OV)) result |= 0x20u;
+    if (uv_ok(s, LTC_V2, V2_UV)) result |= 0x10u;
+    if (ov_ok(s, LTC_V2, V2_OV)) result |= 0x08u;
+    if (uv_ok(s, LTC_V3, V3_UV)) result |= 0x04u;
+    if (ov_ok(s, LTC_V3, V3_OV)) result |= 0x02u;
+    if (uv_ok(s, LTC_V1, V1_UV)) result |= 0x01u;
+    *test1 = result;
+    *test2 = 0xFEu | (result == 0xFFu ? 1u : 0u);
+}
+
+/* which: 1 = IBIT, 2 = PBIT. */
+static void bit_run(unsigned int which)
+{
+    ltc_sample sample;
+    alt_u32 start;
+    unsigned int ib = 0u, p1 = 0u, p2 = 0u;
+    unsigned char line[48];
+    usec_timer_start();
+    ltc_write_mode(0x1Fu);
+    start = (alt_u32)usec_timer_snap();
+    while ((alt_u32)(start - (alt_u32)usec_timer_snap()) < 3500000u) { } /* 70 ms */
+    ltc_read_all(&sample);
+    if (which == 1u) ib = ibit_eval(&sample);
+    else pbit_eval(&sample, &p1, &p2);
+    ltc_write_mode(0x5Fu);
+    if (which == 1u) {
+        sprintf((char *)line, "\n\rRAM:%u\n", bit_ram_tested_bytes);
+        rsPutnPort0(line);
+        sprintf((char *)line, "\n\rIBIT:%02X\n", ib);
+    } else {
+        sprintf((char *)line, "\n\rPBIT:%02X,%02X\n", p1, p2);
+    }
+    rsPutnPort0(line);
+}
+
+static void bit_command(unsigned int which)
+{
+    unsigned int power = bp_read(PWR_SAVE_CS);
+    if (power == 0x1111u) {                /* already powered: leave it on */
+        bit_run(which);
+        return;
+    }
+    if (power != 1u) {                     /* unknown partial state: do not touch */
+        rsPutnPort0((alt_u8 *)"\n\rBIT PWR ERR\n");
+        return;
+    }
+    bp_write(PWR_SAVE_CS, 0x1111u);
+    waiting(5000);
+    bp_write(AD_SPI_CMD_REG_CS, AD5683_CMD_WRITE_UPDATE | (APD_CAL.code_ref << 4));
+    usleep(5000);
+    bit_run(which);
+    bp_write(PWR_SAVE_CS, 1u);
 }
 
 void initialize_TXM_RXM(void)

@@ -11,6 +11,12 @@
 - `SBM` Standby (TXM/RXM off, FPGA measurement logic in reset), `NOM` Normal, `OFM` Off via `F_SW_SHUTDOWN` -> STM32L011. Replies `MODE:STANDBY` / `MODE:NORMAL` / `MODE:OFF`.
 - In Standby only `FLAS` and `NOM` run; every other command (`OFM` and `SBM` included) replies `STANDBY: CMD BLOCKED` (manual: Standby -> Off only by PWR_SAFE). After `OFM` all commands are ignored until power is removed.
 
+### Added (feature/bit)
+- `IBIT` / `PBIT` (ported from 261203_BOOTING lrf_bit.c), on command only. Powers TXM/RXM with the 25 °C APD reference, LTC2990 single conversion (70 ms), evaluates, powers off (rails already on are left on). Blocked in Standby.
+- Replies `RAM:<bytes tested>` + `IBIT:<hex>`, and `PBIT:<hex>,<hex>`.
+- RAM test: 1 KB pattern buffer plus March C- over the free Nios memory (heap end to 1 KB below the stack pointer).
+- IBIT bits 3..1 (flash, RFC, EEPROM) are NOT tested and read 1. Real flash test planned.
+
 Planned, each on its own feature branch from v1.0.0:
 - `feature/lrf-protocol` – LRF 6019 `>LM` host protocol (AC/NA/`<`/`!`, checksum), `Mt` (0–8), `Md`, `Mf`, Normal/Standby/Off modes, `<` at boot. Source: work of 2026-12-07 in `tdc_diagnosis\261203_lrf_fw_base` (written on the 261203 parent, must be re-applied on v1.0.0).
 - `feature/booting-port` – features of `261203_BOOTING_NOM_BIAS_ON_OFF`: IBIT/PBIT, automatic start-up, multi-group LAS, per-group TXM/RXM power, receiver profiles, LT3482 shutdown with the rails.
