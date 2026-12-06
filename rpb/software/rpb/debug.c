@@ -2,6 +2,7 @@
 
 static int prepare_single_shot(void);
 static void bit_command(unsigned int which);
+static void pulse_delay(void);
 static int accumulate(void);
 static int parse_hex_word(const unsigned char *text, unsigned int max_digits, unsigned int *value);
 void clear_U0struct(void)
@@ -249,6 +250,7 @@ void debug_HANDLER(void)
 			else if (str_cmp(debug_st.argv[0], "VSN") == 0) bd_version() ; 	
 			else if (str_cmp(debug_st.argv[0], "IBIT") == 0) bit_command(1u);
 			else if (str_cmp(debug_st.argv[0], "PBIT") == 0) bit_command(2u);
+			else if (str_cmp(debug_st.argv[0], "PDL") == 0) pulse_delay();
 			
 			else if (str_cmp(debug_st.argv[0], ">LM") == 0) {
 				if (str_cmp(debug_st.argv[1], "Mt") == 0) {
@@ -1206,6 +1208,109 @@ static void bit_command(unsigned int which)
     usleep(5000);
     bit_run(which);
     bp_write(PWR_SAVE_CS, 1u);
+}
+
+/* ---------------------------------------------------------------------
+ *  PDL  Lasing pulse synch delay request (TXM protocol 4-1 / 4-2)
+ *  Request : AA DD 11 23 00 00 00 00 01 30 BB CC
+ *  Reply   : AA DD 11 03 00 00 00 <count 2B, big endian> <ASCII ns> BB CC
+ *            e.g. ... 00 05 '1' '.' '2' '3' '4' ...  ->  1.234 ns
+ *  Only read and printed for now ("PDL:1.234 ns"); not yet used in the
+ *  range calculation. TXM/RXM are powered for the request (25 C APD
+ *  reference written as in INIT) and powered off again if they were off.
+ *  A frame with command 11 23 is the shape of our own request (count 1,
+ *  text "0"); it is skipped as a possible echo, never taken as a delay.
+ *  Errors: PDL ERR:1 power state, 2 no TXM ready (0x79), 3 no reply,
+ *  4 bad reply; the raw bytes received are printed after an error.
+ * ------------------------------------------------------------------- */
+#define PDL_READY_TIMEOUT_TICKS  25000000u   /* 500 ms at 50 MHz */
+#define PDL_REPLY_TIMEOUT_TICKS  10000000u   /* 200 ms */
+#define PDL_MAX_TEXT             16u
+
+static void pdl_dump_raw(void)
+{
+    unsigned char text[8];
+    unsigned int i, n = uart1_st.string_cnt;
+    if (n > 40u) n = 40u;
+    rsPutnPort0((alt_u8 *)"\n\rPDL RAW:");
+    for (i = 0u; i < n; ++i) {
+        sprintf((char *)text, " %02X", uart1_st.cmdstring[i]);
+        rsPutnPort0(text);
+    }
+    rsPutnPort0((alt_u8 *)"\n");
+}
+
+/* 0 = delay text copied, 1 = echo of our request (skip), 2 = bad frame */
+static int pdl_parse(char *out)
+{
+    const unsigned char *f = uart1_st.cmdstring;
+    unsigned int n = uart1_st.string_cnt, s, cnt, i;
+
+    for (s = 0u; s + 1u < n; ++s)                    /* find AA DD */
+        if (f[s] == 0xAAu && f[s + 1u] == 0xDDu) break;
+    if (s + 11u > n) return 2;
+    if (f[s + 2u] != 0x11u) return 2;
+    if (f[s + 3u] == 0x23u) return 1;
+    if (f[s + 3u] != 0x03u) return 2;
+    cnt = ((unsigned int)f[s + 7u] << 8) | f[s + 8u];
+    if (cnt == 0u || cnt > PDL_MAX_TEXT || s + 9u + cnt + 2u > n) return 2;
+    if (f[s + 9u + cnt] != 0xBBu || f[s + 10u + cnt] != 0xCCu) return 2;
+    for (i = 0u; i < cnt; ++i) {
+        unsigned char c = f[s + 9u + i];
+        if (!((c >= '0' && c <= '9') || c == '.')) return 2;
+        out[i] = (char)c;
+    }
+    out[cnt] = '\0';
+    return 0;
+}
+
+static void pulse_delay(void)
+{
+    static const unsigned char request[] = {
+        0xAA, 0xDD, 0x11, 0x23, 0x00, 0x00, 0x00, 0x00, 0x01, 0x30, 0xBB, 0xCC };
+    unsigned int power = bp_read(PWR_SAVE_CS), powered_here = 0u, i, err = 0u;
+    char delay[PDL_MAX_TEXT + 1u];
+    unsigned char line[48];
+    alt_u32 start;
+    int r;
+
+    if (power != 1u && power != 0x1111u) { rsPutnPort0((alt_u8 *)"\n\rPDL ERR:1\n"); return; }
+    usec_timer_start();
+    if (power == 1u) {                          /* TXM off: power up, wait for 0x79 */
+        bp_write(TXM_UART_ST_CS, 0u);
+        bp_write(PWR_SAVE_CS, 0x1111u);
+        powered_here = 1u;
+        waiting(5000);
+        bp_write(AD_SPI_CMD_REG_CS, AD5683_CMD_WRITE_UPDATE | (APD_CAL.code_ref << 4));
+        start = (alt_u32)usec_timer_snap();
+        while (bp_read(TXM_UART_ST_CS) != 0x79u) {
+            if ((alt_u32)(start - (alt_u32)usec_timer_snap()) >= PDL_READY_TIMEOUT_TICKS) { err = 2u; break; }
+        }
+        if (!err) waiting(5100);                /* TXM needs ~14 ms after ready */
+    }
+    if (!err) {
+        clear_U1struct();                       /* drop the 0x79 and old bytes */
+        for (i = 0u; i < sizeof(request); ++i) rsPutcPort1(request[i]);
+        start = (alt_u32)usec_timer_snap();
+        for (;;) {
+            if (uart1_st.completed) {
+                r = pdl_parse(delay);
+                if (r == 0) break;
+                if (r == 1) { clear_U1struct(); continue; }   /* echo: keep waiting */
+                err = 4u; break;
+            }
+            if ((alt_u32)(start - (alt_u32)usec_timer_snap()) >= PDL_REPLY_TIMEOUT_TICKS) { err = 3u; break; }
+        }
+    }
+    if (powered_here) bp_write(PWR_SAVE_CS, 1u);
+    if (err) {
+        sprintf((char *)line, "\n\rPDL ERR:%u\n", err);
+        rsPutnPort0(line);
+        if (err >= 3u) pdl_dump_raw();
+        return;
+    }
+    sprintf((char *)line, "\n\rPDL:%s ns\n", delay);
+    rsPutnPort0(line);
 }
 
 void initialize_TXM_RXM(void)

@@ -20,6 +20,10 @@
 ### Added (feature/fake-range)
 - `FLAS` fake range request (manual 6.5.2): no laser, no hardware access, allowed in Standby. Replies `TD:123, TDC:5dc` in the LAS/MAX format.
 
+### Added (feature/pulse-delay)
+- `PDL` reads the lasing pulse synch delay from the TXM (request 11 23, reply 11 03 with ASCII ns) and prints `PDL:<value> ns`. Powers TXM/RXM if needed and off again. Not yet used in the range calculation.
+- A reply frame 11 23 (shape of our own request) is skipped as an echo. Errors `PDL ERR:1..4`; for 3/4 the raw bytes are printed (`PDL RAW:`).
+
 Planned, each on its own feature branch from v1.0.0:
 - `feature/lrf-protocol` – LRF 6019 `>LM` host protocol (AC/NA/`<`/`!`, checksum), `Mt` (0–8), `Md`, `Mf`, Normal/Standby/Off modes, `<` at boot. Source: work of 2026-12-07 in `tdc_diagnosis\261203_lrf_fw_base` (written on the 261203 parent, must be re-applied on v1.0.0).
 - `feature/booting-port` – features of `261203_BOOTING_NOM_BIAS_ON_OFF`: IBIT/PBIT, automatic start-up, multi-group LAS, per-group TXM/RXM power, receiver profiles, LT3482 shutdown with the rails.
