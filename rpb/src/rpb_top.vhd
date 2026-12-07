@@ -93,7 +93,7 @@ port(
 ------------------------------------------------------------------------------------------------
 
   F_SPI_SCLK_PO         : out  std_logic ;    ------------------------ ---- AG28 A18
-  F_SPI_SDO_PI        : in  std_logic ;    ------------------------ ---- AF28 B18
+  F_SPI_SDO_PI        : in  std_logic ;    ------------------------ ---- AC23 (was AF28, Excelitas 4 rework)
   F_SPI_SDI_PO        : out  std_logic ;    ------------------------ ---- AF25 C17
   
 --del  F_S4_DAC_CS    : out  std_logic ;   -- AG15 -- DAC
@@ -146,7 +146,7 @@ port(
   
   
 
-  USER_LED_HPS   : out  std_logic_vector(3 downto 0) ; -- 2 d7 ac23 , 1 d6 ae24 , 3 d8 ah26 , 0 d5 ag26
+  USER_LED_HPS   : out  std_logic_vector(3 downto 0) ; -- 2 af28 (was d7 ac23, Excelitas 4 rework) , 1 d6 ae24 , 3 d8 ah26 , 0 d5 ag26
 
   PCB_VER_PI   : in  std_logic_vector(2 downto 0) ; -- AG6, AF10, AF7
   TEST_SW_DBG    : in  std_logic_vector(3 downto 0) 

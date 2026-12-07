@@ -132,7 +132,8 @@ set_location_assignment PIN_AG23 -to BD_RESETn_PI
 set_location_assignment PIN_V11 -to OSC_CLK_50M_PI
 set_location_assignment PIN_AF25 -to F_SPI_SCLK_PO
 set_location_assignment PIN_AG28 -to F_SPI_SDI_PO
-set_location_assignment PIN_AF28 -to F_SPI_SDO_PI
+set_location_assignment PIN_AC23 -to F_SPI_SDO_PI
+# Excelitas 4 rework (R127 removed, F_SPI_SDO jumpered to D7 pad 2): MISO moved AF28 -> AC23, LED[2] moved AC23 -> AF28. Board-specific.
 set_location_assignment PIN_AF27 -to F_S5_BME_CS_PO
 set_location_assignment PIN_AG25 -to F_PMON_I2C0_SCLK
 set_location_assignment PIN_AH27 -to F_PMON_I2C0_SDAT
@@ -166,7 +167,7 @@ set_location_assignment PIN_AF23 -to F_SWDCLK
 set_location_assignment PIN_AG21 -to F_SW_SHUTDOWN
 set_location_assignment PIN_AG26 -to USER_LED_HPS[0]
 set_location_assignment PIN_AE24 -to USER_LED_HPS[1]
-set_location_assignment PIN_AC23 -to USER_LED_HPS[2]
+set_location_assignment PIN_AF28 -to USER_LED_HPS[2]
 set_location_assignment PIN_AH26 -to USER_LED_HPS[3]
 set_location_assignment PIN_T12 -to TEST_SW_DBG[0]
 set_location_assignment PIN_AH2 -to TEST_SW_DBG[1]
