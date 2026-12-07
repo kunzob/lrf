@@ -798,6 +798,7 @@ void temp_read(void)
         rsPutnPort0("\n\rTEMP ERR\n");
         return;
     }
+    if (powered_here) bp_write(PWR_SAVE_CS, 1u);   /* TMP switched the rails on: switch them off again */
     sprintf((char *)text, "\n\rT:%ld\n", (long)temperature);
     rsPutnPort0(text);
 }
