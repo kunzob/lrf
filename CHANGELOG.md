@@ -24,8 +24,18 @@
 - `PDL` reads the lasing pulse synch delay from the TXM (request 11 23, reply 11 03 with ASCII ns) and prints `PDL:<value> ns`. Powers TXM/RXM if needed and off again. Not yet used in the range calculation.
 - A reply frame 11 23 (shape of our own request) is skipped as an echo. Errors `PDL ERR:1..4`; for 3/4 the raw bytes are printed (`PDL RAW:`).
 
-Planned, each on its own feature branch from v1.0.0:
-- `feature/lrf-protocol` – LRF 6019 `>LM` host protocol (AC/NA/`<`/`!`, checksum), `Mt` (0–8), `Md`, `Mf`, Normal/Standby/Off modes, `<` at boot. Source: work of 2026-12-07 in `tdc_diagnosis\261203_lrf_fw_base` (written on the 261203 parent, must be re-applied on v1.0.0).
+### Added (feature/vsn-manual-fields)
+- `VSN` also prints the eight version fields of the LRF 6019 manual (6.6.2) one per line; `PCB Version` / `Hardware` = `RPB V1R2, RXM V1R3`; `DSP Firmw.` date = firmware build date. Placeholders `TBD` / `00000` to be filled in.
+
+### Added (feature/lrf-protocol)
+- LRF 6019 host frames `>LM,<id>[,<p>]*CS<CR>` (manual chapter 6): a line starting with `>` is taken unchanged (no echo, no upper-casing, LF ignored, max 16 bytes); checksum checked; replies `>AC*84`, response frame, `<`; `>NA,0|1|2*CS` + `!`; `>AC*84` + `!` when execution fails; invalid frames ignored.
+- Supported: `Mf,3|5` (manual's fake values), `Op,0|1|2`, `Tb,1` IBIT (`T±xx.xx` from the LTC2990 sensor), `Tb,2` PBIT, `Iv,1` (eight fields in one frame; hardware text `RPB V1R2 / RXM V1R3` because `,` separates fields), `Pd` (custom, `>LM,Pd,<ns>`), and the existing TXM pass-through `Mt,0..8` / `Rp,0|1`. Anything else: `NA,1`.
+- Standby: only `Mf` and `Op` run, others `NA,1`; `Op,0` in Standby `NA,1`. After `Op,0` all frames are ignored until the MCU cuts power.
+- At boot only `<` is sent (no `RPB start !!!` banner, no `->`). Console commands keep working (echo, `->` prompt) for debugging.
+- Console and frames share one implementation (mode changes, BIT, PDL, version fields).
+
+Planned:
+- `>LM,Md` / `Mt` measurement with ranges (the 2026-12-07 work in `tdc_diagnosis\261203_lrf_fw_base`).
 - `feature/booting-port` – features of `261203_BOOTING_NOM_BIAS_ON_OFF`: IBIT/PBIT, automatic start-up, multi-group LAS, per-group TXM/RXM power, receiver profiles, LT3482 shutdown with the rails.
 - Issue: Excelitas 4 TEMP ERR (BME280 ID reads 0xE0, expected 0x60) – unresolved.
 

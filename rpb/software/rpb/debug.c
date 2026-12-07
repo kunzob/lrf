@@ -3,6 +3,7 @@
 static int prepare_single_shot(void);
 static void bit_command(unsigned int which);
 static void pulse_delay(void);
+static void lrf_host_command(void);
 static int accumulate(void);
 static int parse_hex_word(const unsigned char *text, unsigned int max_digits, unsigned int *value);
 void clear_U0struct(void)
@@ -108,21 +109,42 @@ static int opmode_gate(unsigned char *cmd)
     return 0;
 }
 
-static void opmode_standby(void)
+/* Mode changes without output; shared by the console (SBM/NOM/OFM) and
+ * the LRF protocol (>LM,Op,x). */
+static void opm_set_standby(void)
 {
     if (opm != OPM_STANDBY) {
         bp_write(PWR_SAVE_CS, 0x0u);       /* rails off + pwr_fpga_save = 0 */
         opm = OPM_STANDBY;
     }
-    rsPutnPort0((alt_u8 *)"\n\rMODE:STANDBY\n");
 }
 
-static void opmode_normal(void)
+static void opm_set_normal(void)
 {
     if (opm == OPM_STANDBY) {
         bp_write(PWR_SAVE_CS, 0x1u);       /* release logic, rails stay off */
         opm = OPM_NORMAL;
     }
+}
+
+/* Only called in Normal. The caller sends its reply first. */
+static void opm_set_off(void)
+{
+    waiting(1000);                         /* let the reply leave the UART */
+    opm = OPM_OFF;
+    bp_write(PWR_SAVE_CS, 0x1u);           /* TXM/RXM off first */
+    bp_write(SW_ST_DOWN_CS, 0x0u);         /* F_SW_SHUTDOWN low -> MCU cuts power */
+}
+
+static void opmode_standby(void)
+{
+    opm_set_standby();
+    rsPutnPort0((alt_u8 *)"\n\rMODE:STANDBY\n");
+}
+
+static void opmode_normal(void)
+{
+    opm_set_normal();
     rsPutnPort0((alt_u8 *)"\n\rMODE:NORMAL\n");
 }
 
@@ -130,10 +152,7 @@ static void opmode_off(void)
 {
     /* Only reached in Normal (the gate blocks OFM in Standby). */
     rsPutnPort0((alt_u8 *)"\n\rMODE:OFF\n");
-    waiting(1000);                         /* let the reply leave the UART */
-    opm = OPM_OFF;
-    bp_write(PWR_SAVE_CS, 0x1u);           /* TXM/RXM off first */
-    bp_write(SW_ST_DOWN_CS, 0x0u);         /* F_SW_SHUTDOWN low -> MCU cuts power */
+    opm_set_off();
 }
 
 /* ---------------------------------------------------------------------
@@ -153,6 +172,7 @@ static void fake_range(void)
 
 void debug_HANDLER(void)
 {
+	int	lrf_frame;
 	alt_u8	i = 0;
 	alt_u8	c;
 	alt_u8	out_str[MAX_DBGSTR];
@@ -185,7 +205,8 @@ void debug_HANDLER(void)
 			i++;
 		}
 
-		if (debug_st.argc > 20)
+		if (debug_st.cmdstring[0] == '>') lrf_host_command();	// LRF 6019 frame (see end of file)
+		else if (debug_st.argc > 20)
 		{
 			sprintf(out_str, "\n\r Exceed over 20 space [%d]", debug_st.argc);
 			rsPutnPort0(out_str);
@@ -251,79 +272,11 @@ void debug_HANDLER(void)
 			else if (str_cmp(debug_st.argv[0], "IBIT") == 0) bit_command(1u);
 			else if (str_cmp(debug_st.argv[0], "PBIT") == 0) bit_command(2u);
 			else if (str_cmp(debug_st.argv[0], "PDL") == 0) pulse_delay();
-			
-			else if (str_cmp(debug_st.argv[0], ">LM") == 0) {
-				if (str_cmp(debug_st.argv[1], "Mt") == 0) {
-					if (str_cmp(debug_st.argv[2], "0") == 0) { // single 1Hz
-						if (str_cmp(debug_st.argv[3], "E2") == 0) {
-							host_txm_hz_uart1() ;
-						}
-					}
-					else if (str_cmp(debug_st.argv[2], "1") == 0) { // single 3Hz
-						if (str_cmp(debug_st.argv[3], "E3") == 0) {
-							host_txm_hz_uart1() ;
-						}
-					}
-					else if (str_cmp(debug_st.argv[2], "2") == 0) { // single 5Hz
-						if (str_cmp(debug_st.argv[3], "E4") == 0) { 
-							host_txm_hz_uart1() ;
-						}
-					}
-					else if (str_cmp(debug_st.argv[2], "3") == 0) { // single 10Hz
-						if (str_cmp(debug_st.argv[3], "E5") == 0) { 
-							host_txm_hz_uart1() ;
-						}
-					}
-					else if (str_cmp(debug_st.argv[2], "4") == 0) { // continous 1Hz
-						if (str_cmp(debug_st.argv[3], "E6") == 0) { 
-							host_txm_hz_uart1() ;
-						}
-					}
-					else if (str_cmp(debug_st.argv[2], "5") == 0) { // continous 3Hz
-						if (str_cmp(debug_st.argv[3], "E7") == 0) { 
-							host_txm_hz_uart1() ;
-						}
-					}
-					else if (str_cmp(debug_st.argv[2], "6") == 0) { // continous 5Hz
-						if (str_cmp(debug_st.argv[3], "E8") == 0) { 
-							host_txm_hz_uart1() ;
-						}
-					}
-					else if (str_cmp(debug_st.argv[2], "7") == 0) { // continous 10Hz
-						if (str_cmp(debug_st.argv[3], "E9") == 0) { 
-							host_txm_hz_uart1() ;
-						}
-					}
-					else if (str_cmp(debug_st.argv[2], "8") == 0) { // continous 10Hz
-						if (str_cmp(debug_st.argv[3], "EA") == 0) { 
-							host_txm_hz_uart1() ;
-						}
-					}
-				}
-				else if (str_cmp(debug_st.argv[1], "Op") == 0) {
-					if (str_cmp(debug_st.argv[2], "0") == 0) { // power off mode
-						if (str_cmp(debug_st.argv[3], "E0") == 0) host_power_save() ;
-					}
-					else if (str_cmp(debug_st.argv[2], "1") == 0) {  // power standby mode
-						if (str_cmp(debug_st.argv[3], "E1") == 0) host_power_save() ;
-					}
-					else if (str_cmp(debug_st.argv[2], "2") == 0) { // power normal mode
-						if (str_cmp(debug_st.argv[3], "E2") == 0) host_power_save() ;
-					}
-				}					
-				else if (str_cmp(debug_st.argv[1], "Rp") == 0) {
-					if (str_cmp(debug_st.argv[2], "0") == 0) { // power off mode
-						if (str_cmp(debug_st.argv[3], "E3") == 0) host_txm_beam_uart1() ;
-					}
-					else if (str_cmp(debug_st.argv[2], "1") == 0) {  // power standby mode
-						if (str_cmp(debug_st.argv[3], "E4") == 0) host_txm_beam_uart1() ;
-					}
-				}					
-			}
 		}
 
+		lrf_frame = (debug_st.cmdstring[0] == '>');	// host frames: no "->" prompt
 		clear_U0struct();
-		displayPROMPT();
+		if (!lrf_frame) displayPROMPT();
 	}
 }
 
@@ -488,6 +441,7 @@ void bd_reset(void)
 #define VSN_SERIAL		"00000"
 #define VSN_ARTICLE		"TBD"
 #define VSN_HARDWARE	"RPB V1R2, RXM V1R3"
+#define VSN_HARDWARE_FRAME	"RPB V1R2 / RXM V1R3"
 
 /* Firmware build date (__DATE__ "Mmm dd yyyy") as "yyyymmdd". */
 static const char *build_date_yyyymmdd(void)
@@ -504,29 +458,37 @@ static const char *build_date_yyyymmdd(void)
 	return out;
 }
 
+#define VSN_FIELDS	8u
+/* Field i (0..7) of the manual's version reply. In the >LM,Iv frame the
+ * fields are separated by ',', so the hardware text uses " / " there. */
+static void vsn_field(unsigned int i, int framed, char *out)
+{
+	switch (i) {
+	case 0: sprintf(out, "Prod. Type: %s", VSN_PROD_TYPE); break;
+	case 1: sprintf(out, "MCU Firmw.: %02u.%02u.%02u (%s) Date: %s", FW_VER_MAJOR, FW_VER_MINOR,
+	                FW_VER_PATCH, FW_GIT_HASH, __DATE__); break;
+	case 2: sprintf(out, "MCU Booter: %s", VSN_MCU_BOOTER); break;
+	case 3: sprintf(out, "DSP Firmw.: %02X.%02X.%02X Date: %s",
+	                bp_read(CMP_DATE_CS+1) & 0xFFu, bp_read(CMP_DATE_CS+2) & 0xFFu,
+	                bp_read(CMP_DATE_CS+3) & 0xFFu, build_date_yyyymmdd()); break;
+	case 4: sprintf(out, "Hardware: %s", framed ? VSN_HARDWARE_FRAME : VSN_HARDWARE); break;
+	case 5: sprintf(out, "Options: %s", VSN_OPTIONS); break;
+	case 6: sprintf(out, "S/N.: %s", VSN_SERIAL); break;
+	default: sprintf(out, "Art.: %s", VSN_ARTICLE); break;
+	}
+}
+
 static void vsn_manual_fields(void)
 {
-	unsigned char	out_str[MAX_DBGSTR];
+	char		field[64];
+	unsigned char	out_str[80];
+	unsigned int	i;
 
-	sprintf(out_str, "\n\r Prod. Type: %s", VSN_PROD_TYPE);
-	rsPutnPort0(out_str) ;
-	sprintf(out_str, "\n\r MCU Firmw.: %02u.%02u.%02u (%s) Date: %s", FW_VER_MAJOR, FW_VER_MINOR,
-	        FW_VER_PATCH, FW_GIT_HASH, __DATE__);
-	rsPutnPort0(out_str) ;
-	sprintf(out_str, "\n\r MCU Booter: %s", VSN_MCU_BOOTER);
-	rsPutnPort0(out_str) ;
-	sprintf(out_str, "\n\r DSP Firmw.: %02X.%02X.%02X Date: %s",
-	        bp_read(CMP_DATE_CS+1) & 0xFFu, bp_read(CMP_DATE_CS+2) & 0xFFu,
-	        bp_read(CMP_DATE_CS+3) & 0xFFu, build_date_yyyymmdd());
-	rsPutnPort0(out_str) ;
-	sprintf(out_str, "\n\r Hardware: %s", VSN_HARDWARE);
-	rsPutnPort0(out_str) ;
-	sprintf(out_str, "\n\r Options: %s", VSN_OPTIONS);
-	rsPutnPort0(out_str) ;
-	sprintf(out_str, "\n\r S/N.: %s", VSN_SERIAL);
-	rsPutnPort0(out_str) ;
-	sprintf(out_str, "\n\r Art.: %s\n", VSN_ARTICLE);
-	rsPutnPort0(out_str) ;
+	for (i = 0u; i < VSN_FIELDS; ++i) {
+		vsn_field(i, 0, field);
+		sprintf((char *)out_str, "\n\r %s%s", field, (i == VSN_FIELDS - 1u) ? "\n" : "");
+		rsPutnPort0(out_str) ;
+	}
 }
 
 void bd_version(void)
@@ -1220,48 +1182,65 @@ static void pbit_eval(const ltc_sample *s, unsigned int *test1, unsigned int *te
     *test2 = 0xFEu | (result == 0xFFu ? 1u : 0u);
 }
 
-/* which: 1 = IBIT, 2 = PBIT. */
-static void bit_run(unsigned int which)
+typedef struct {
+    unsigned int ibit, pbit1, pbit2;   /* result bytes */
+    int temp;                          /* LTC2990 internal sensor, 1/16 C */
+    int temp_ok;
+} bit_result;
+
+/* which: 1 = IBIT, 2 = PBIT. One LTC2990 sample, no output. */
+static void bit_run(unsigned int which, bit_result *r)
 {
     ltc_sample sample;
     alt_u32 start;
-    unsigned int ib = 0u, p1 = 0u, p2 = 0u;
-    unsigned char line[48];
     usec_timer_start();
     ltc_write_mode(0x1Fu);
     start = (alt_u32)usec_timer_snap();
     while ((alt_u32)(start - (alt_u32)usec_timer_snap()) < 3500000u) { } /* 70 ms */
     ltc_read_all(&sample);
-    if (which == 1u) ib = ibit_eval(&sample);
-    else pbit_eval(&sample, &p1, &p2);
+    r->ibit = r->pbit1 = r->pbit2 = 0u;
+    if (which == 1u) r->ibit = ibit_eval(&sample);
+    else pbit_eval(&sample, &r->pbit1, &r->pbit2);
+    r->temp = sample.count[LTC_TEMP];
+    r->temp_ok = sample.ok[LTC_TEMP];
     ltc_write_mode(0x5Fu);
-    if (which == 1u) {
-        sprintf((char *)line, "\n\rRAM:%u\n", bit_ram_tested_bytes);
-        rsPutnPort0(line);
-        sprintf((char *)line, "\n\rIBIT:%02X\n", ib);
-    } else {
-        sprintf((char *)line, "\n\rPBIT:%02X,%02X\n", p1, p2);
-    }
-    rsPutnPort0(line);
 }
 
-static void bit_command(unsigned int which)
+/* Shared by the console (IBIT/PBIT) and >LM,Tb,x.
+ * Returns 0 when the power state is unknown (nothing touched). */
+static int bit_execute(unsigned int which, bit_result *r)
 {
     unsigned int power = bp_read(PWR_SAVE_CS);
     if (power == 0x1111u) {                /* already powered: leave it on */
-        bit_run(which);
-        return;
+        bit_run(which, r);
+        return 1;
     }
-    if (power != 1u) {                     /* unknown partial state: do not touch */
-        rsPutnPort0((alt_u8 *)"\n\rBIT PWR ERR\n");
-        return;
-    }
+    if (power != 1u) return 0;             /* unknown partial state: do not touch */
     bp_write(PWR_SAVE_CS, 0x1111u);
     waiting(5000);
     bp_write(AD_SPI_CMD_REG_CS, AD5683_CMD_WRITE_UPDATE | (APD_CAL.code_ref << 4));
     usleep(5000);
-    bit_run(which);
+    bit_run(which, r);
     bp_write(PWR_SAVE_CS, 1u);
+    return 1;
+}
+
+static void bit_command(unsigned int which)
+{
+    bit_result r;
+    unsigned char line[48];
+    if (!bit_execute(which, &r)) {
+        rsPutnPort0((alt_u8 *)"\n\rBIT PWR ERR\n");
+        return;
+    }
+    if (which == 1u) {
+        sprintf((char *)line, "\n\rRAM:%u\n", bit_ram_tested_bytes);
+        rsPutnPort0(line);
+        sprintf((char *)line, "\n\rIBIT:%02X\n", r.ibit);
+    } else {
+        sprintf((char *)line, "\n\rPBIT:%02X,%02X\n", r.pbit1, r.pbit2);
+    }
+    rsPutnPort0(line);
 }
 
 /* ---------------------------------------------------------------------
@@ -1318,17 +1297,17 @@ static int pdl_parse(char *out)
     return 0;
 }
 
-static void pulse_delay(void)
+/* Shared by the console (PDL) and >LM,Pd. Returns 0 and the delay text,
+ * or the error code 1..4 (see above). No output. */
+static unsigned int pdl_read(char *delay)
 {
     static const unsigned char request[] = {
         0xAA, 0xDD, 0x11, 0x23, 0x00, 0x00, 0x00, 0x00, 0x01, 0x30, 0xBB, 0xCC };
     unsigned int power = bp_read(PWR_SAVE_CS), powered_here = 0u, i, err = 0u;
-    char delay[PDL_MAX_TEXT + 1u];
-    unsigned char line[48];
     alt_u32 start;
     int r;
 
-    if (power != 1u && power != 0x1111u) { rsPutnPort0((alt_u8 *)"\n\rPDL ERR:1\n"); return; }
+    if (power != 1u && power != 0x1111u) return 1u;
     usec_timer_start();
     if (power == 1u) {                          /* TXM off: power up, wait for 0x79 */
         bp_write(TXM_UART_ST_CS, 0u);
@@ -1357,6 +1336,15 @@ static void pulse_delay(void)
         }
     }
     if (powered_here) bp_write(PWR_SAVE_CS, 1u);
+    return err;
+}
+
+static void pulse_delay(void)
+{
+    char delay[PDL_MAX_TEXT + 1u];
+    unsigned char line[48];
+    unsigned int err = pdl_read(delay);
+
     if (err) {
         sprintf((char *)line, "\n\rPDL ERR:%u\n", err);
         rsPutnPort0(line);
@@ -2586,13 +2574,217 @@ void host_cmd(void)
 	}
 }	
 
+/* =====================================================================
+ *  LRF 6019 host protocol (manual chapter 6), frames >LM,<id>[,<p>]*CS<CR>
+ *
+ *  Frames are routed here when the line starts with '>' (debug_isr keeps
+ *  them unchanged: no echo, no upper-casing). Console commands still work.
+ *
+ *  Reply rules (manual 6.2):
+ *    valid command        >AC*84<CR>, response frame (if any), '<'
+ *    execution failed     >AC*84<CR>, '!'
+ *    checksum error       >NA,0*CS<CR>, '!'
+ *    not supported / not allowed in this mode   >NA,1*CS<CR>, '!'
+ *    bad parameter        >NA,2*CS<CR>, '!'
+ *    not a frame          ignored (no reply)
+ *  Standby: only Mf and Op run, anything else gets NA,1.
+ *  After Op,0 every frame is ignored until the MCU cuts the power.
+ *
+ *  Supported: Mf 3|5, Op 0|1|2, Tb 1|2, Iv 1, Pd (custom), and the
+ *  existing TXM pass-through Mt 0..8 and Rp 0|1 (behaviour unchanged).
+ * ===================================================================== */
+static void lrf_put(const char *s)
+{
+    rsPutnPort0((alt_u8 *)s);
+}
 
+static void lrf_send_frame(const char *body)
+{
+    char out[300];
+    const unsigned char *p = (const unsigned char *)body;
+    unsigned char sum = 0u;
 
+    while (*p) sum = (unsigned char)(sum + *p++);
+    sprintf(out, ">%s*%02X\r", body, (unsigned int)sum);
+    lrf_put(out);
+}
 
+static void lrf_ack(void)    { lrf_put(">AC*84\r"); }
+static void lrf_prompt(void) { lrf_put("<"); }
+static void lrf_fail(void)   { lrf_put("!"); }
 
+static void lrf_nack(unsigned int code)
+{
+    char body[8];
+    sprintf(body, "NA,%u", code);
+    lrf_send_frame(body);
+    lrf_fail();
+}
 
+static int lrf_hex_digit(unsigned char c, unsigned int *v)
+{
+    if (c >= '0' && c <= '9') { *v = c - '0'; return 1; }
+    if (c >= 'A' && c <= 'F') { *v = c - 'A' + 10u; return 1; }
+    if (c >= 'a' && c <= 'f') { *v = c - 'a' + 10u; return 1; }
+    return 0;
+}
 
+/* 0 = valid frame, 1 = not a frame (ignore), 2 = checksum error */
+static int lrf_check_frame(void)
+{
+    const unsigned char *p = debug_st.cmdstring;
+    const unsigned char *q;
+    unsigned char sum = 0u;
+    unsigned int hi, lo, len;
 
+    if (p[0] != '>' || p[1] != 'L' || p[2] != 'M' || p[3] != ',') return 1;
+    for (q = p + 1; *q && *q != '*' && *q != 0x0d; ++q) sum = (unsigned char)(sum + *q);
+    if (*q != '*') return 1;
+    if (!lrf_hex_digit(q[1], &hi) || !lrf_hex_digit(q[2], &lo) || q[3] != 0x0d) return 1;
+    len = (unsigned int)(q + 4 - p);                 /* '>' .. <CR> inclusive */
+    if (len < 10u || len > 16u) return 1;            /* manual: 10..16 bytes */
+    return (((hi << 4) | lo) == sum) ? 0 : 2;
+}
 
+/* argv = { ">LM", id, param, CS }: one decimal digit 0..max */
+static int lrf_param_digit(unsigned int max, unsigned int *v)
+{
+    const unsigned char *s;
+    if (debug_st.argc != 4u) return 0;
+    s = debug_st.argv[2];
+    if (s[0] < '0' || s[0] > '9' || s[1] != '\0') return 0;
+    if ((unsigned int)(s[0] - '0') > max) return 0;
+    *v = (unsigned int)(s[0] - '0');
+    return 1;
+}
 
+static int lrf_id(const char *id)
+{
+    return str_cmp(debug_st.argv[1], (unsigned char *)id) == 0;
+}
 
+/* >LM,Mf,3|5 (manual 6.5.2): fixed fake ranges, no laser. The 3-target
+ * reply is the manual's own example. */
+static void lrf_fake_range(unsigned int targets)
+{
+    if (targets == 3u) lrf_send_frame("LM,Mf,v0123400,v0432100,R000E301");
+    else               lrf_send_frame("LM,Mf,v0123400,v0432100,v0532100,v0632100,R000E301");
+}
+
+/* >LM,Op,x (manual 6.1 / 6.5.6). No response frame: AC + '<'.
+ *   Normal  -> Standby  Op,1    Standby -> Normal  Op,2
+ *   Normal  -> Off      Op,0    (Standby -> Off by command: NA,1)
+ * The reply goes out before the change so it leaves before power drops. */
+static void lrf_operating_mode(unsigned int x)
+{
+    if (x == 0u) {
+        if (opm != OPM_NORMAL) { lrf_nack(1u); return; }
+        lrf_ack(); lrf_prompt();
+        opm_set_off();
+    }
+    else if (x == 1u) { lrf_ack(); lrf_prompt(); opm_set_standby(); }
+    else              { opm_set_normal(); lrf_ack(); lrf_prompt(); }
+}
+
+/* Temperature as in the manual's IBIT example: T+29.75 (two decimals). */
+static void lrf_temp_text(int count16, char *out)
+{
+    int neg = count16 < 0;
+    unsigned int a = (unsigned int)(neg ? -count16 : count16);
+    unsigned int centi = (a * 625u + 50u) / 100u;    /* 1/16 C -> 1/100 C, rounded */
+    sprintf(out, "T%c%u.%02u", neg ? '-' : '+', centi / 100u, centi % 100u);
+}
+
+/* >LM,Tb,1 IBIT / >LM,Tb,2 PBIT (manual 6.7.1 / 6.7.2) */
+static void lrf_bit(unsigned int which)
+{
+    bit_result r;
+    char body[48], t[12];
+
+    lrf_ack();
+    if (!bit_execute(which, &r)) { lrf_fail(); return; }    /* unknown power state */
+    if (which == 1u) {
+        if (!r.temp_ok) { lrf_fail(); return; }             /* no temperature: no fake value */
+        lrf_temp_text(r.temp, t);
+        sprintf(body, "LM,Tb,IBIT,%s,%02X", t, r.ibit);
+    } else {
+        sprintf(body, "LM,Tb,PBIT,%02X,%02X", r.pbit1, r.pbit2);
+    }
+    lrf_send_frame(body);
+    lrf_prompt();
+}
+
+/* >LM,Iv,1 (manual 6.6.2): the eight fields of VSN in one frame. */
+static void lrf_version(void)
+{
+    char body[280], field[64];
+    unsigned int i;
+
+    strcpy(body, "LM,Iv");
+    for (i = 0u; i < VSN_FIELDS; ++i) {
+        vsn_field(i, 1, field);
+        strcat(body, ",");
+        strcat(body, field);
+    }
+    lrf_ack();
+    lrf_send_frame(body);
+    lrf_prompt();
+}
+
+/* >LM,Pd (custom): TXM lasing pulse synch delay in ns. */
+static void lrf_pulse_delay(void)
+{
+    char delay[PDL_MAX_TEXT + 1u], body[32];
+
+    lrf_ack();
+    if (pdl_read(delay) != 0u) { lrf_fail(); return; }
+    sprintf(body, "LM,Pd,%s", delay);
+    lrf_send_frame(body);
+    lrf_prompt();
+}
+
+static void lrf_host_command(void)
+{
+    unsigned int x;
+    int chk;
+
+    if (opm == OPM_OFF) return;                   /* power-off pending: ignore everything */
+    chk = lrf_check_frame();
+    if (chk == 1) return;                         /* not a frame: ignore */
+    if (chk == 2) { lrf_nack(0u); return; }       /* checksum error */
+
+    if (opm == OPM_STANDBY && !lrf_id("Mf") && !lrf_id("Op")) {
+        lrf_nack(1u);                             /* manual 6.1: Mf and Op only */
+        return;
+    }
+
+    if (lrf_id("Mf")) {
+        if (!lrf_param_digit(5u, &x) || (x != 3u && x != 5u)) lrf_nack(2u);
+        else { lrf_ack(); lrf_fake_range(x); lrf_prompt(); }
+    }
+    else if (lrf_id("Op")) {
+        if (!lrf_param_digit(2u, &x)) lrf_nack(2u);
+        else lrf_operating_mode(x);
+    }
+    else if (lrf_id("Tb")) {
+        if (!lrf_param_digit(2u, &x) || x == 0u) lrf_nack(2u);
+        else lrf_bit(x);
+    }
+    else if (lrf_id("Iv")) {
+        if (!lrf_param_digit(1u, &x) || x != 1u) lrf_nack(2u);
+        else lrf_version();
+    }
+    else if (lrf_id("Pd")) {
+        if (debug_st.argc != 3u) lrf_nack(2u);
+        else lrf_pulse_delay();
+    }
+    else if (lrf_id("Mt")) {                      /* existing TXM Hz pass-through */
+        if (!lrf_param_digit(8u, &x)) lrf_nack(2u);
+        else { lrf_ack(); host_txm_hz_uart1(); lrf_prompt(); }
+    }
+    else if (lrf_id("Rp")) {                      /* existing guide-beam pass-through */
+        if (!lrf_param_digit(1u, &x)) lrf_nack(2u);
+        else { lrf_ack(); host_txm_beam_uart1(); lrf_prompt(); }
+    }
+    else lrf_nack(1u);                            /* not supported */
+}

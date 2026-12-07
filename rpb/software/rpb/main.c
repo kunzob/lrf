@@ -12,10 +12,7 @@ int main()
 	init_VALUE();
 
 	
-	rsPutnPort0("\n\r RPB start !!!");
-	waiting(1000) ;
-	
-	displayPROMPT();
+	rsPutcPort0('<');	// manual 6.2: '<' only, signals Normal mode / ready
 
 	while (1)
 	{			
@@ -165,6 +162,8 @@ void timer_isr(void* context, alt_u32 id)
 	if (timer_150mcount > 0) timer_150mcount-- ;
 }
 
+static volatile char u0_frame;	// current UART0 line is an LRF frame
+
 void debug_isr(void* context, unsigned int id)
 {
 	char ch;
@@ -178,6 +177,19 @@ void debug_isr(void* context, unsigned int id)
 	if (status & ALTERA_AVALON_UART_STATUS_RRDY_MSK)
 	{
 		ch = IORD_ALTERA_AVALON_UART_RXDATA(UART_0_BASE);
+
+		/* A line starting with '>' is an LRF 6019 host frame: kept exactly
+		 * as sent (case-sensitive ids), no echo, LF ignored. Any other line
+		 * is a console command: upper-cased and echoed as before. */
+		if (ch == 0x0a && (debug_st.string_cnt == 0 || debug_st.cmdstring[debug_st.string_cnt - 1] == 0x0d))
+			return;			// LF of a CR/LF ending: ignore
+		if (debug_st.string_cnt == 0) u0_frame = (ch == '>');
+		if (u0_frame) {
+			if (ch == 0x0a) return;
+			if (ch == 0x0d || debug_st.string_cnt < 63) debug_st.cmdstring[debug_st.string_cnt++] = ch;
+			if (ch == 0x0d) { debug_st.completed = 1; u0_frame = 0; }
+			return;
+		}
 
 		if (is_lower(ch)) ch = to_upper(ch);	
 		rsPutcPort0(ch);
