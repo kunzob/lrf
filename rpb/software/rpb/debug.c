@@ -476,6 +476,59 @@ void bd_reset(void)
 	waiting(1000);	
 }
 
+/* ---------------------------------------------------------------------
+ *  VSN: version fields of the LRF 6019 manual (6.6.2, >LM,Iv,1), one per
+ *  line, in the manual's order and wording. Values come from the code and
+ *  the FPGA registers; fields without a value yet are placeholders below
+ *  (to be filled in later).
+ * ------------------------------------------------------------------- */
+#define VSN_PROD_TYPE	"TBD"
+#define VSN_MCU_BOOTER	"TBD"
+#define VSN_OPTIONS		"TBD"
+#define VSN_SERIAL		"00000"
+#define VSN_ARTICLE		"TBD"
+#define VSN_HARDWARE	"RPB V1R2, RXM V1R3"
+
+/* Firmware build date (__DATE__ "Mmm dd yyyy") as "yyyymmdd". */
+static const char *build_date_yyyymmdd(void)
+{
+	static const char months[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
+	static char out[9];
+	const char *d = __DATE__;
+	unsigned int m = 0u;
+	while (m < 12u && !(months[m*3u] == d[0] && months[m*3u+1u] == d[1] && months[m*3u+2u] == d[2])) ++m;
+	m = (m < 12u) ? m + 1u : 0u;
+	out[0] = d[7]; out[1] = d[8]; out[2] = d[9]; out[3] = d[10];
+	out[4] = (char)('0' + m / 10u); out[5] = (char)('0' + m % 10u);
+	out[6] = (d[4] == ' ') ? '0' : d[4]; out[7] = d[5]; out[8] = '\0';
+	return out;
+}
+
+static void vsn_manual_fields(void)
+{
+	unsigned char	out_str[MAX_DBGSTR];
+
+	sprintf(out_str, "\n\r Prod. Type: %s", VSN_PROD_TYPE);
+	rsPutnPort0(out_str) ;
+	sprintf(out_str, "\n\r MCU Firmw.: %02u.%02u.%02u (%s) Date: %s", FW_VER_MAJOR, FW_VER_MINOR,
+	        FW_VER_PATCH, FW_GIT_HASH, __DATE__);
+	rsPutnPort0(out_str) ;
+	sprintf(out_str, "\n\r MCU Booter: %s", VSN_MCU_BOOTER);
+	rsPutnPort0(out_str) ;
+	sprintf(out_str, "\n\r DSP Firmw.: %02X.%02X.%02X Date: %s",
+	        bp_read(CMP_DATE_CS+1) & 0xFFu, bp_read(CMP_DATE_CS+2) & 0xFFu,
+	        bp_read(CMP_DATE_CS+3) & 0xFFu, build_date_yyyymmdd());
+	rsPutnPort0(out_str) ;
+	sprintf(out_str, "\n\r Hardware: %s", VSN_HARDWARE);
+	rsPutnPort0(out_str) ;
+	sprintf(out_str, "\n\r Options: %s", VSN_OPTIONS);
+	rsPutnPort0(out_str) ;
+	sprintf(out_str, "\n\r S/N.: %s", VSN_SERIAL);
+	rsPutnPort0(out_str) ;
+	sprintf(out_str, "\n\r Art.: %s\n", VSN_ARTICLE);
+	rsPutnPort0(out_str) ;
+}
+
 void bd_version(void)
 {
 	unsigned int	data;
@@ -496,13 +549,14 @@ void bd_version(void)
 	sprintf(out_str, "%01X \n", data );
 	rsPutnPort0(out_str) ;	
 	data = bp_read(CMP_DATE_CS+4);
-	sprintf(out_str, "\r PCB Version, 0.0.%01X \n", data );
+	sprintf(out_str, "\r PCB Version, %s \n", VSN_HARDWARE );
 	rsPutnPort0(out_str) ;	
 	sprintf(out_str, "\r Nios Version, %01X.%01X.%01X ", NIOS_VER_H, NIOS_VER_M, NIOS_VER_L );
 	rsPutnPort0(out_str) ;	
 	sprintf(out_str, "\n\r FW Version, %u.%u.%u (%s, %s %s)\n", FW_VER_MAJOR, FW_VER_MINOR,
 	        FW_VER_PATCH, FW_GIT_HASH, __DATE__, __TIME__);
 	rsPutnPort0(out_str) ;
+	vsn_manual_fields();
 	waiting(1000) ;
 }
 
