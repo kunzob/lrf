@@ -1682,377 +1682,377 @@ begin
 	begin
 		if RSTn_I = '0' or ramping_st = '1' then   -- X"0000"
 -- Excelitas ramping start		
---			ramping_data_i <= X"1C63"; -- I data
---			ramping_data_q <= X"1CEB"; -- Q data
+			ramping_data_i <= X"1C63"; -- I data
+			ramping_data_q <= X"1CEB"; -- Q data
 
 -- Phlux ramping start
-			ramping_data_i <= X"1CA7"; -- I data
-			ramping_data_q <= X"1CEB"; -- Q data		
+--			ramping_data_i <= X"1CA7"; -- I data
+--			ramping_data_q <= X"1CEB"; -- Q data		
 --260923		elsif pll_75m_clk'event and pll_75m_clk = '1' then	
 		elsif pll_75m_clk'event and pll_75m_clk = '1' then	
 
 
 -- Excelitas ramping			
 --No.1  (Time us:0.000) cnt:0(0x000)  I:0x1C63  Q:0x1CEB  (compensated start, was old 240ns point)
---				if ramping_cnt(15 downto 0) = "0000000000000000" then -- X"000"
---					ramping_data_i <= X"1C63"; -- I data
---					ramping_data_q <= X"1CEB"; -- Q data
---No.2  (Time us:0.027) cnt:2(0x002)  I:0x1ACA  Q:0x1CEB
---				elsif ramping_cnt(15 downto 0) = "0000000000000010" then -- X"002"
---					ramping_data_i <= X"1ACA"; -- I data
---					ramping_data_q <= X"1CEB"; -- Q data
---No.3  (Time us:0.093) cnt:7(0x007)  I:0x1755  Q:0x1CEB
---				elsif ramping_cnt(15 downto 0) = "0000000000000111" then -- X"007"
---					ramping_data_i <= X"1755"; -- I data
---					ramping_data_q <= X"1CEB"; -- Q data
---No.4  (Time us:0.160) cnt:12(0x00C)  I:0x14F0  Q:0x1CEB
---				elsif ramping_cnt(15 downto 0) = "0000000000001100" then -- X"00C"
---					ramping_data_i <= X"14F0"; -- I data
---					ramping_data_q <= X"1CEB"; -- Q data
---No.5  (Time us:0.227) cnt:17(0x011)  I:0x128C  Q:0x1CEB
---				elsif ramping_cnt(15 downto 0) = "0000000000010001" then -- X"011"
---					ramping_data_i <= X"128C"; -- I data
---					ramping_data_q <= X"1CEB"; -- Q data
---No.6  (Time us:0.293) cnt:22(0x016)  I:0x10AF  Q:0x1CEB
---				elsif ramping_cnt(15 downto 0) = "0000000000010110" then -- X"016"
---					ramping_data_i <= X"10AF"; -- I data
---					ramping_data_q <= X"1CEB"; -- Q data
---No.7  (Time us:0.360) cnt:27(0x01B)  I:0x0F17  Q:0x1CEB
---				elsif ramping_cnt(15 downto 0) = "0000000000011011" then -- X"01B"
---					ramping_data_i <= X"0F17"; -- I data
---					ramping_data_q <= X"1CEB"; -- Q data
---No.8  (Time us:0.427) cnt:32(0x020)  I:0x0D7E  Q:0x1CEB
---				elsif ramping_cnt(15 downto 0) = "0000000000100000" then -- X"020"
---					ramping_data_i <= X"0D7E"; -- I data
---					ramping_data_q <= X"1CEB"; -- Q data
---No.9  (Time us:0.493) cnt:37(0x025)  I:0x0C53  Q:0x1CEB  (new, interpolated)
---				elsif ramping_cnt(15 downto 0) = "0000000000100101" then -- X"025"
---					ramping_data_i <= X"0C53"; -- I data
---					ramping_data_q <= X"1CEB"; -- Q data
---No.10 (Time us:0.560) cnt:42(0x02A)  I:0x0B27  Q:0x1CEB  (new, interpolated)
---				elsif ramping_cnt(15 downto 0) = "0000000000101010" then -- X"02A"
---					ramping_data_i <= X"0B27"; -- I data
---					ramping_data_q <= X"1CEB"; -- Q data
---No.11 (Time us:0.627) cnt:47(0x02F)  I:0x09FC  Q:0x1CEB  (new, interpolated)
---				elsif ramping_cnt(15 downto 0) = "0000000000101111" then -- X"02F"
---					ramping_data_i <= X"09FC"; -- I data
---					ramping_data_q <= X"1CEB"; -- Q data
---No.12 (Time us:0.693) cnt:52(0x034)  I:0x08D0  Q:0x1CEB  (new, interpolated)
---				elsif ramping_cnt(15 downto 0) = "0000000000110100" then -- X"034"
---					ramping_data_i <= X"08D0"; -- I data
---					ramping_data_q <= X"1CEB"; -- Q data
---No.13 (Time us:0.760) cnt:57(0x039)  I:0x07A5  Q:0x1CEB
---				elsif ramping_cnt(15 downto 0) = "0000000000111001" then -- X"039"
---					ramping_data_i <= X"07A5"; -- I data
---					ramping_data_q <= X"1CEB"; -- Q data
---No.14 (Time us:0.840) cnt:63(0x03F)  I:0x0733  Q:0x1D1C  (new, interpolated)
---				elsif ramping_cnt(15 downto 0) = "0000000000111111" then -- X"03F"
---					ramping_data_i <= X"0733"; -- I data
---					ramping_data_q <= X"1D1C"; -- Q data
---No.15 (Time us:0.933) cnt:70(0x046)  I:0x06AD  Q:0x1D55  (new, interpolated)
---				elsif ramping_cnt(15 downto 0) = "0000000001000110" then -- X"046"
---					ramping_data_i <= X"06AD"; -- I data
---					ramping_data_q <= X"1D55"; -- Q data
---No.16 (Time us:1.013) cnt:76(0x04C)  I:0x063A  Q:0x1D86  (new, interpolated)
---				elsif ramping_cnt(15 downto 0) = "0000000001001100" then -- X"04C"
---					ramping_data_i <= X"063A"; -- I data
---					ramping_data_q <= X"1D86"; -- Q data
---No.17 (Time us:1.093) cnt:82(0x052)  I:0x05C8  Q:0x1DB7
---				elsif ramping_cnt(15 downto 0) = "0000000001010010" then -- X"052"
---					ramping_data_i <= X"05C8"; -- I data
---					ramping_data_q <= X"1DB7"; -- Q data
---No.18 (Time us:1.173) cnt:88(0x058)  I:0x05C8  Q:0x1DF8  (new, interpolated)
---				elsif ramping_cnt(15 downto 0) = "0000000001011000" then -- X"058"
---					ramping_data_i <= X"05C8"; -- I data
---					ramping_data_q <= X"1DF8"; -- Q data
---No.19 (Time us:1.267) cnt:95(0x05F)  I:0x05C8  Q:0x1E44  (new, interpolated)
---				elsif ramping_cnt(15 downto 0) = "0000000001011111" then -- X"05F"
---					ramping_data_i <= X"05C8"; -- I data
---					ramping_data_q <= X"1E44"; -- Q data
---No.20 (Time us:1.347) cnt:101(0x065)  I:0x05C8  Q:0x1E86  (new, interpolated)
---				elsif ramping_cnt(15 downto 0) = "0000000001100101" then -- X"065"
---					ramping_data_i <= X"05C8"; -- I data
---					ramping_data_q <= X"1E86"; -- Q data
---No.21 (Time us:1.427) cnt:107(0x06B)  I:0x05C8  Q:0x1EC7
---				elsif ramping_cnt(15 downto 0) = "0000000001101011" then -- X"06B"
---					ramping_data_i <= X"05C8"; -- I data
---					ramping_data_q <= X"1EC7"; -- Q data
---No.22 (Time us:1.760) cnt:132(0x084)  I:0x05C8  Q:0x1EE9
---				elsif ramping_cnt(15 downto 0) = "0000000010000100" then -- X"084"
---					ramping_data_i <= X"05C8"; -- I data
---					ramping_data_q <= X"1EE9"; -- Q data
---No.23 (Time us:2.093) cnt:157(0x09D)  I:0x05C8  Q:0x1F0B
---				elsif ramping_cnt(15 downto 0) = "0000000010011101" then -- X"09D"
---					ramping_data_i <= X"05C8"; -- I data
---					ramping_data_q <= X"1F0B"; -- Q data
---No.24 (Time us:2.427) cnt:182(0x0B6)  I:0x05C8  Q:0x1F0B
---				elsif ramping_cnt(15 downto 0) = "0000000010110110" then -- X"0B6"
---					ramping_data_i <= X"05C8"; -- I data
---					ramping_data_q <= X"1F0B"; -- Q data
---No.25 (Time us:3.093) cnt:232(0x0E8)  I:0x05C8  Q:0x1F0B
---				elsif ramping_cnt(15 downto 0) = "0000000011101000" then -- X"0E8"
---					ramping_data_i <= X"05C8"; -- I data
---					ramping_data_q <= X"1F0B"; -- Q data
---No.26 (Time us:3.760) cnt:282(0x11A)  I:0x05C8  Q:0x1F0B
---				elsif ramping_cnt(15 downto 0) = "0000000100011010" then -- X"11A"
---					ramping_data_i <= X"05C8"; -- I data
---					ramping_data_q <= X"1F0B"; -- Q data
---No.27 (Time us:4.427) cnt:332(0x14C)  I:0x05C8  Q:0x1F0B
---				elsif ramping_cnt(15 downto 0) = "0000000101001100" then -- X"14C"
---					ramping_data_i <= X"05C8"; -- I data
---					ramping_data_q <= X"1F0B"; -- Q data
---No.28 (Time us:5.093) cnt:382(0x17E)  I:0x05C8  Q:0x1F0B
---				elsif ramping_cnt(15 downto 0) = "0000000101111110" then -- X"17E"
---					ramping_data_i <= X"05C8"; -- I data
---					ramping_data_q <= X"1F0B"; -- Q data
---No.29 (Time us:5.760) cnt:432(0x1B0)  I:0x05C8  Q:0x1F0B
---				elsif ramping_cnt(15 downto 0) = "0000000110110000" then -- X"1B0"
---					ramping_data_i <= X"05C8"; -- I data
---					ramping_data_q <= X"1F0B"; -- Q data
---				end if;	
-
--- Phlux ramping
---No.1  (Time us:0.000) cnt:0(0x000)  I:0x1CA7  Q:0x1CEB  (compensated start, old 10/15 absorbed)
 				if ramping_cnt(15 downto 0) = "0000000000000000" then -- X"000"
-					ramping_data_i <= X"1CA7"; -- I data
+					ramping_data_i <= X"1C63"; -- I data
 					ramping_data_q <= X"1CEB"; -- Q data
---No.2  (Time us:0.027) cnt:2(0x002)  I:0x1CA7  Q:0x1CEB
+--No.2  (Time us:0.027) cnt:2(0x002)  I:0x1ACA  Q:0x1CEB
 				elsif ramping_cnt(15 downto 0) = "0000000000000010" then -- X"002"
-					ramping_data_i <= X"1CA7"; -- I data
+					ramping_data_i <= X"1ACA"; -- I data
 					ramping_data_q <= X"1CEB"; -- Q data
---No.3  (Time us:0.093) cnt:7(0x007)  I:0x1CA7  Q:0x1CEB
+--No.3  (Time us:0.093) cnt:7(0x007)  I:0x1755  Q:0x1CEB
 				elsif ramping_cnt(15 downto 0) = "0000000000000111" then -- X"007"
-					ramping_data_i <= X"1CA7"; -- I data
+					ramping_data_i <= X"1755"; -- I data
 					ramping_data_q <= X"1CEB"; -- Q data
---No.4  (Time us:0.160) cnt:12(0x00C)  I:0x1CA7  Q:0x1CEB
+--No.4  (Time us:0.160) cnt:12(0x00C)  I:0x14F0  Q:0x1CEB
 				elsif ramping_cnt(15 downto 0) = "0000000000001100" then -- X"00C"
-					ramping_data_i <= X"1CA7"; -- I data
+					ramping_data_i <= X"14F0"; -- I data
 					ramping_data_q <= X"1CEB"; -- Q data
---No.5  (Time us:0.227) cnt:17(0x011)  I:0x1CA7  Q:0x1CEB
+--No.5  (Time us:0.227) cnt:17(0x011)  I:0x128C  Q:0x1CEB
 				elsif ramping_cnt(15 downto 0) = "0000000000010001" then -- X"011"
-					ramping_data_i <= X"1CA7"; -- I data
+					ramping_data_i <= X"128C"; -- I data
 					ramping_data_q <= X"1CEB"; -- Q data
---No.6  (Time us:0.293) cnt:22(0x016)  I:0x1BDA  Q:0x1CEB
+--No.6  (Time us:0.293) cnt:22(0x016)  I:0x10AF  Q:0x1CEB
 				elsif ramping_cnt(15 downto 0) = "0000000000010110" then -- X"016"
-					ramping_data_i <= X"1BDA"; -- I data
+					ramping_data_i <= X"10AF"; -- I data
 					ramping_data_q <= X"1CEB"; -- Q data
---No.7  (Time us:0.360) cnt:27(0x01B)  I:0x1A42  Q:0x1CEB
+--No.7  (Time us:0.360) cnt:27(0x01B)  I:0x0F17  Q:0x1CEB
 				elsif ramping_cnt(15 downto 0) = "0000000000011011" then -- X"01B"
-					ramping_data_i <= X"1A42"; -- I data
+					ramping_data_i <= X"0F17"; -- I data
 					ramping_data_q <= X"1CEB"; -- Q data
---No.8  (Time us:0.427) cnt:32(0x020)  I:0x18AA  Q:0x1CEB
+--No.8  (Time us:0.427) cnt:32(0x020)  I:0x0D7E  Q:0x1CEB
 				elsif ramping_cnt(15 downto 0) = "0000000000100000" then -- X"020"
-					ramping_data_i <= X"18AA"; -- I data
+					ramping_data_i <= X"0D7E"; -- I data
 					ramping_data_q <= X"1CEB"; -- Q data
---No.9  (Time us:0.493) cnt:37(0x025)  I:0x177E  Q:0x1CEB  (new, interpolated)
+--No.9  (Time us:0.493) cnt:37(0x025)  I:0x0C53  Q:0x1CEB  (new, interpolated)
 				elsif ramping_cnt(15 downto 0) = "0000000000100101" then -- X"025"
-					ramping_data_i <= X"177E"; -- I data
+					ramping_data_i <= X"0C53"; -- I data
 					ramping_data_q <= X"1CEB"; -- Q data
---No.10 (Time us:0.560) cnt:42(0x02A)  I:0x1653  Q:0x1CEB  (new, interpolated)
+--No.10 (Time us:0.560) cnt:42(0x02A)  I:0x0B27  Q:0x1CEB  (new, interpolated)
 				elsif ramping_cnt(15 downto 0) = "0000000000101010" then -- X"02A"
-					ramping_data_i <= X"1653"; -- I data
+					ramping_data_i <= X"0B27"; -- I data
 					ramping_data_q <= X"1CEB"; -- Q data
---No.11 (Time us:0.627) cnt:47(0x02F)  I:0x1527  Q:0x1CEB  (new, interpolated)
+--No.11 (Time us:0.627) cnt:47(0x02F)  I:0x09FC  Q:0x1CEB  (new, interpolated)
 				elsif ramping_cnt(15 downto 0) = "0000000000101111" then -- X"02F"
-					ramping_data_i <= X"1527"; -- I data
+					ramping_data_i <= X"09FC"; -- I data
 					ramping_data_q <= X"1CEB"; -- Q data
---No.12 (Time us:0.693) cnt:52(0x034)  I:0x13FC  Q:0x1CEB  (new, interpolated)
+--No.12 (Time us:0.693) cnt:52(0x034)  I:0x08D0  Q:0x1CEB  (new, interpolated)
 				elsif ramping_cnt(15 downto 0) = "0000000000110100" then -- X"034"
-					ramping_data_i <= X"13FC"; -- I data
+					ramping_data_i <= X"08D0"; -- I data
 					ramping_data_q <= X"1CEB"; -- Q data
---No.13 (Time us:0.760) cnt:57(0x039)  I:0x12D0  Q:0x1CEB
+--No.13 (Time us:0.760) cnt:57(0x039)  I:0x07A5  Q:0x1CEB
 				elsif ramping_cnt(15 downto 0) = "0000000000111001" then -- X"039"
-					ramping_data_i <= X"12D0"; -- I data
+					ramping_data_i <= X"07A5"; -- I data
 					ramping_data_q <= X"1CEB"; -- Q data
---No.14 (Time us:0.827) cnt:62(0x03E)  I:0x11F6  Q:0x1CEB  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000000111110" then -- X"03E"
-					ramping_data_i <= X"11F6"; -- I data
-					ramping_data_q <= X"1CEB"; -- Q data
---No.15 (Time us:0.893) cnt:67(0x043)  I:0x111C  Q:0x1CEB  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000001000011" then -- X"043"
-					ramping_data_i <= X"111C"; -- I data
-					ramping_data_q <= X"1CEB"; -- Q data
---No.16 (Time us:0.960) cnt:72(0x048)  I:0x1043  Q:0x1CEB  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000001001000" then -- X"048"
-					ramping_data_i <= X"1043"; -- I data
-					ramping_data_q <= X"1CEB"; -- Q data
---No.17 (Time us:1.027) cnt:77(0x04D)  I:0x0F69  Q:0x1CEB  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000001001101" then -- X"04D"
-					ramping_data_i <= X"0F69"; -- I data
-					ramping_data_q <= X"1CEB"; -- Q data
---No.18 (Time us:1.093) cnt:82(0x052)  I:0x0E8F  Q:0x1CEB
+--No.14 (Time us:0.840) cnt:63(0x03F)  I:0x0733  Q:0x1D1C  (new, interpolated)
+				elsif ramping_cnt(15 downto 0) = "0000000000111111" then -- X"03F"
+					ramping_data_i <= X"0733"; -- I data
+					ramping_data_q <= X"1D1C"; -- Q data
+--No.15 (Time us:0.933) cnt:70(0x046)  I:0x06AD  Q:0x1D55  (new, interpolated)
+				elsif ramping_cnt(15 downto 0) = "0000000001000110" then -- X"046"
+					ramping_data_i <= X"06AD"; -- I data
+					ramping_data_q <= X"1D55"; -- Q data
+--No.16 (Time us:1.013) cnt:76(0x04C)  I:0x063A  Q:0x1D86  (new, interpolated)
+				elsif ramping_cnt(15 downto 0) = "0000000001001100" then -- X"04C"
+					ramping_data_i <= X"063A"; -- I data
+					ramping_data_q <= X"1D86"; -- Q data
+--No.17 (Time us:1.093) cnt:82(0x052)  I:0x05C8  Q:0x1DB7
 				elsif ramping_cnt(15 downto 0) = "0000000001010010" then -- X"052"
-					ramping_data_i <= X"0E8F"; -- I data
-					ramping_data_q <= X"1CEB"; -- Q data
---No.19 (Time us:1.160) cnt:87(0x057)  I:0x0DEC  Q:0x1CEB  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000001010111" then -- X"057"
-					ramping_data_i <= X"0DEC"; -- I data
-					ramping_data_q <= X"1CEB"; -- Q data
---No.20 (Time us:1.227) cnt:92(0x05C)  I:0x0D48  Q:0x1CEB  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000001011100" then -- X"05C"
-					ramping_data_i <= X"0D48"; -- I data
-					ramping_data_q <= X"1CEB"; -- Q data
---No.21 (Time us:1.293) cnt:97(0x061)  I:0x0CA5  Q:0x1CEB  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000001100001" then -- X"061"
-					ramping_data_i <= X"0CA5"; -- I data
-					ramping_data_q <= X"1CEB"; -- Q data
---No.22 (Time us:1.360) cnt:102(0x066) I:0x0C01  Q:0x1CEB  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000001100110" then -- X"066"
-					ramping_data_i <= X"0C01"; -- I data
-					ramping_data_q <= X"1CEB"; -- Q data
---No.23 (Time us:1.427) cnt:107(0x06B) I:0x0B5E  Q:0x1CEB
-				elsif ramping_cnt(15 downto 0) = "0000000001101011" then -- X"06B"
-					ramping_data_i <= X"0B5E"; -- I data
-					ramping_data_q <= X"1CEB"; -- Q data
---No.24 (Time us:1.493) cnt:112(0x070) I:0x0AD6  Q:0x1CEB  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000001110000" then -- X"070"
-					ramping_data_i <= X"0AD6"; -- I data
-					ramping_data_q <= X"1CEB"; -- Q data
---No.25 (Time us:1.560) cnt:117(0x075) I:0x0A4E  Q:0x1CEB  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000001110101" then -- X"075"
-					ramping_data_i <= X"0A4E"; -- I data
-					ramping_data_q <= X"1CEB"; -- Q data
---No.26 (Time us:1.627) cnt:122(0x07A) I:0x09C5  Q:0x1CEB  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000001111010" then -- X"07A"
-					ramping_data_i <= X"09C5"; -- I data
-					ramping_data_q <= X"1CEB"; -- Q data
---No.27 (Time us:1.693) cnt:127(0x07F) I:0x093D  Q:0x1CEB  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000001111111" then -- X"07F"
-					ramping_data_i <= X"093D"; -- I data
-					ramping_data_q <= X"1CEB"; -- Q data
---No.28 (Time us:1.760) cnt:132(0x084) I:0x08B5  Q:0x1CEB
-				elsif ramping_cnt(15 downto 0) = "0000000010000100" then -- X"084"
-					ramping_data_i <= X"08B5"; -- I data
-					ramping_data_q <= X"1CEB"; -- Q data
---No.29 (Time us:1.827) cnt:137(0x089) I:0x083A  Q:0x1CEB  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000010001001" then -- X"089"
-					ramping_data_i <= X"083A"; -- I data
-					ramping_data_q <= X"1CEB"; -- Q data
---No.30 (Time us:1.893) cnt:142(0x08E) I:0x07C0  Q:0x1CEB  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000010001110" then -- X"08E"
-					ramping_data_i <= X"07C0"; -- I data
-					ramping_data_q <= X"1CEB"; -- Q data
---No.31 (Time us:1.960) cnt:147(0x093) I:0x0745  Q:0x1CEB  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000010010011" then -- X"093"
-					ramping_data_i <= X"0745"; -- I data
-					ramping_data_q <= X"1CEB"; -- Q data
---No.32 (Time us:2.027) cnt:152(0x098) I:0x06CB  Q:0x1CEB  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000010011000" then -- X"098"
-					ramping_data_i <= X"06CB"; -- I data
-					ramping_data_q <= X"1CEB"; -- Q data
---No.33 (Time us:2.093) cnt:157(0x09D) I:0x0650  Q:0x1CEB
-				elsif ramping_cnt(15 downto 0) = "0000000010011101" then -- X"09D"
-					ramping_data_i <= X"0650"; -- I data
-					ramping_data_q <= X"1CEB"; -- Q data
---No.34 (Time us:2.160) cnt:162(0x0A2) I:0x0635  Q:0x1D14  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000010100010" then -- X"0A2"
-					ramping_data_i <= X"0635"; -- I data
-					ramping_data_q <= X"1D14"; -- Q data
---No.35 (Time us:2.227) cnt:167(0x0A7) I:0x061A  Q:0x1D3D  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000010100111" then -- X"0A7"
-					ramping_data_i <= X"061A"; -- I data
-					ramping_data_q <= X"1D3D"; -- Q data
---No.36 (Time us:2.293) cnt:172(0x0AC) I:0x05FE  Q:0x1D65  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000010101100" then -- X"0AC"
-					ramping_data_i <= X"05FE"; -- I data
-					ramping_data_q <= X"1D65"; -- Q data
---No.37 (Time us:2.360) cnt:177(0x0B1) I:0x05E3  Q:0x1D8E  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000010110001" then -- X"0B1"
-					ramping_data_i <= X"05E3"; -- I data
-					ramping_data_q <= X"1D8E"; -- Q data
---No.38 (Time us:2.427) cnt:182(0x0B6) I:0x05C8  Q:0x1DB7
-				elsif ramping_cnt(15 downto 0) = "0000000010110110" then -- X"0B6"
 					ramping_data_i <= X"05C8"; -- I data
 					ramping_data_q <= X"1DB7"; -- Q data
---No.39 (Time us:2.493) cnt:187(0x0BB) I:0x05C8  Q:0x1DCF  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000010111011" then -- X"0BB"
+--No.18 (Time us:1.173) cnt:88(0x058)  I:0x05C8  Q:0x1DF8  (new, interpolated)
+				elsif ramping_cnt(15 downto 0) = "0000000001011000" then -- X"058"
 					ramping_data_i <= X"05C8"; -- I data
-					ramping_data_q <= X"1DCF"; -- Q data
---No.40 (Time us:2.560) cnt:192(0x0C0) I:0x05C8  Q:0x1DE7  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000011000000" then -- X"0C0"
+					ramping_data_q <= X"1DF8"; -- Q data
+--No.19 (Time us:1.267) cnt:95(0x05F)  I:0x05C8  Q:0x1E44  (new, interpolated)
+				elsif ramping_cnt(15 downto 0) = "0000000001011111" then -- X"05F"
 					ramping_data_i <= X"05C8"; -- I data
-					ramping_data_q <= X"1DE7"; -- Q data
---No.41 (Time us:2.627) cnt:197(0x0C5) I:0x05C8  Q:0x1DFE  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000011000101" then -- X"0C5"
+					ramping_data_q <= X"1E44"; -- Q data
+--No.20 (Time us:1.347) cnt:101(0x065)  I:0x05C8  Q:0x1E86  (new, interpolated)
+				elsif ramping_cnt(15 downto 0) = "0000000001100101" then -- X"065"
 					ramping_data_i <= X"05C8"; -- I data
-					ramping_data_q <= X"1DFE"; -- Q data
---No.42 (Time us:2.693) cnt:202(0x0CA) I:0x05C8  Q:0x1E16  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000011001010" then -- X"0CA"
+					ramping_data_q <= X"1E86"; -- Q data
+--No.21 (Time us:1.427) cnt:107(0x06B)  I:0x05C8  Q:0x1EC7
+				elsif ramping_cnt(15 downto 0) = "0000000001101011" then -- X"06B"
 					ramping_data_i <= X"05C8"; -- I data
-					ramping_data_q <= X"1E16"; -- Q data
---No.43 (Time us:2.760) cnt:207(0x0CF) I:0x05C8  Q:0x1E2E  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000011001111" then -- X"0CF"
+					ramping_data_q <= X"1EC7"; -- Q data
+--No.22 (Time us:1.760) cnt:132(0x084)  I:0x05C8  Q:0x1EE9
+				elsif ramping_cnt(15 downto 0) = "0000000010000100" then -- X"084"
 					ramping_data_i <= X"05C8"; -- I data
-					ramping_data_q <= X"1E2E"; -- Q data
---No.44 (Time us:2.827) cnt:212(0x0D4) I:0x05C8  Q:0x1E46  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000011010100" then -- X"0D4"
+					ramping_data_q <= X"1EE9"; -- Q data
+--No.23 (Time us:2.093) cnt:157(0x09D)  I:0x05C8  Q:0x1F0B
+				elsif ramping_cnt(15 downto 0) = "0000000010011101" then -- X"09D"
 					ramping_data_i <= X"05C8"; -- I data
-					ramping_data_q <= X"1E46"; -- Q data
---No.45 (Time us:2.893) cnt:217(0x0D9) I:0x05C8  Q:0x1E5E  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000011011001" then -- X"0D9"
+					ramping_data_q <= X"1F0B"; -- Q data
+--No.24 (Time us:2.427) cnt:182(0x0B6)  I:0x05C8  Q:0x1F0B
+				elsif ramping_cnt(15 downto 0) = "0000000010110110" then -- X"0B6"
 					ramping_data_i <= X"05C8"; -- I data
-					ramping_data_q <= X"1E5E"; -- Q data
---No.46 (Time us:2.960) cnt:222(0x0DE) I:0x05C8  Q:0x1E75  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000011011110" then -- X"0DE"
-					ramping_data_i <= X"05C8"; -- I data
-					ramping_data_q <= X"1E75"; -- Q data
---No.47 (Time us:3.027) cnt:227(0x0E3) I:0x05C8  Q:0x1E8D  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000011100011" then -- X"0E3"
-					ramping_data_i <= X"05C8"; -- I data
-					ramping_data_q <= X"1E8D"; -- Q data
---No.48 (Time us:3.093) cnt:232(0x0E8) I:0x05C8  Q:0x1EA5
+					ramping_data_q <= X"1F0B"; -- Q data
+--No.25 (Time us:3.093) cnt:232(0x0E8)  I:0x05C8  Q:0x1F0B
 				elsif ramping_cnt(15 downto 0) = "0000000011101000" then -- X"0E8"
 					ramping_data_i <= X"05C8"; -- I data
-					ramping_data_q <= X"1EA5"; -- Q data
---No.49 (Time us:3.160) cnt:237(0x0ED) I:0x05C8  Q:0x1EAF  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000011101101" then -- X"0ED"
-					ramping_data_i <= X"05C8"; -- I data
-					ramping_data_q <= X"1EAF"; -- Q data
---No.50 (Time us:3.227) cnt:242(0x0F2) I:0x05C8  Q:0x1EB9  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000011110010" then -- X"0F2"
-					ramping_data_i <= X"05C8"; -- I data
-					ramping_data_q <= X"1EB9"; -- Q data
---No.51 (Time us:3.293) cnt:247(0x0F7) I:0x05C8  Q:0x1EC4  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000011110111" then -- X"0F7"
-					ramping_data_i <= X"05C8"; -- I data
-					ramping_data_q <= X"1EC4"; -- Q data
---No.52 (Time us:3.360) cnt:252(0x0FC) I:0x05C8  Q:0x1ECE  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000011111100" then -- X"0FC"
-					ramping_data_i <= X"05C8"; -- I data
-					ramping_data_q <= X"1ECE"; -- Q data
---No.53 (Time us:3.427) cnt:257(0x101) I:0x05C8  Q:0x1ED8  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000100000001" then -- X"101"
-					ramping_data_i <= X"05C8"; -- I data
-					ramping_data_q <= X"1ED8"; -- Q data
---No.54 (Time us:3.493) cnt:262(0x106) I:0x05C8  Q:0x1EE2  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000100000110" then -- X"106"
-					ramping_data_i <= X"05C8"; -- I data
-					ramping_data_q <= X"1EE2"; -- Q data
---No.55 (Time us:3.560) cnt:267(0x10B) I:0x05C8  Q:0x1EEC  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000100001011" then -- X"10B"
-					ramping_data_i <= X"05C8"; -- I data
-					ramping_data_q <= X"1EEC"; -- Q data
---No.56 (Time us:3.627) cnt:272(0x110) I:0x05C8  Q:0x1EF7  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000100010000" then -- X"110"
-					ramping_data_i <= X"05C8"; -- I data
-					ramping_data_q <= X"1EF7"; -- Q data
---No.57 (Time us:3.693) cnt:277(0x115) I:0x05C8  Q:0x1F01  (new, interpolated)
-				elsif ramping_cnt(15 downto 0) = "0000000100010101" then -- X"115"
-					ramping_data_i <= X"05C8"; -- I data
-					ramping_data_q <= X"1F01"; -- Q data
---No.58 (Time us:3.760) cnt:282(0x11A) I:0x05C8  Q:0x1F0B
+					ramping_data_q <= X"1F0B"; -- Q data
+--No.26 (Time us:3.760) cnt:282(0x11A)  I:0x05C8  Q:0x1F0B
 				elsif ramping_cnt(15 downto 0) = "0000000100011010" then -- X"11A"
 					ramping_data_i <= X"05C8"; -- I data
 					ramping_data_q <= X"1F0B"; -- Q data
-				end if;		
+--No.27 (Time us:4.427) cnt:332(0x14C)  I:0x05C8  Q:0x1F0B
+				elsif ramping_cnt(15 downto 0) = "0000000101001100" then -- X"14C"
+					ramping_data_i <= X"05C8"; -- I data
+					ramping_data_q <= X"1F0B"; -- Q data
+--No.28 (Time us:5.093) cnt:382(0x17E)  I:0x05C8  Q:0x1F0B
+				elsif ramping_cnt(15 downto 0) = "0000000101111110" then -- X"17E"
+					ramping_data_i <= X"05C8"; -- I data
+					ramping_data_q <= X"1F0B"; -- Q data
+--No.29 (Time us:5.760) cnt:432(0x1B0)  I:0x05C8  Q:0x1F0B
+				elsif ramping_cnt(15 downto 0) = "0000000110110000" then -- X"1B0"
+					ramping_data_i <= X"05C8"; -- I data
+					ramping_data_q <= X"1F0B"; -- Q data
+				end if;	
+
+-- Phlux ramping
+----No.1  (Time us:0.000) cnt:0(0x000)  I:0x1CA7  Q:0x1CEB  (compensated start, old 10/15 absorbed)
+--				if ramping_cnt(15 downto 0) = "0000000000000000" then -- X"000"
+--					ramping_data_i <= X"1CA7"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.2  (Time us:0.027) cnt:2(0x002)  I:0x1CA7  Q:0x1CEB
+--				elsif ramping_cnt(15 downto 0) = "0000000000000010" then -- X"002"
+--					ramping_data_i <= X"1CA7"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.3  (Time us:0.093) cnt:7(0x007)  I:0x1CA7  Q:0x1CEB
+--				elsif ramping_cnt(15 downto 0) = "0000000000000111" then -- X"007"
+--					ramping_data_i <= X"1CA7"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.4  (Time us:0.160) cnt:12(0x00C)  I:0x1CA7  Q:0x1CEB
+--				elsif ramping_cnt(15 downto 0) = "0000000000001100" then -- X"00C"
+--					ramping_data_i <= X"1CA7"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.5  (Time us:0.227) cnt:17(0x011)  I:0x1CA7  Q:0x1CEB
+--				elsif ramping_cnt(15 downto 0) = "0000000000010001" then -- X"011"
+--					ramping_data_i <= X"1CA7"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.6  (Time us:0.293) cnt:22(0x016)  I:0x1BDA  Q:0x1CEB
+--				elsif ramping_cnt(15 downto 0) = "0000000000010110" then -- X"016"
+--					ramping_data_i <= X"1BDA"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.7  (Time us:0.360) cnt:27(0x01B)  I:0x1A42  Q:0x1CEB
+--				elsif ramping_cnt(15 downto 0) = "0000000000011011" then -- X"01B"
+--					ramping_data_i <= X"1A42"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.8  (Time us:0.427) cnt:32(0x020)  I:0x18AA  Q:0x1CEB
+--				elsif ramping_cnt(15 downto 0) = "0000000000100000" then -- X"020"
+--					ramping_data_i <= X"18AA"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.9  (Time us:0.493) cnt:37(0x025)  I:0x177E  Q:0x1CEB  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000000100101" then -- X"025"
+--					ramping_data_i <= X"177E"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.10 (Time us:0.560) cnt:42(0x02A)  I:0x1653  Q:0x1CEB  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000000101010" then -- X"02A"
+--					ramping_data_i <= X"1653"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.11 (Time us:0.627) cnt:47(0x02F)  I:0x1527  Q:0x1CEB  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000000101111" then -- X"02F"
+--					ramping_data_i <= X"1527"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.12 (Time us:0.693) cnt:52(0x034)  I:0x13FC  Q:0x1CEB  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000000110100" then -- X"034"
+--					ramping_data_i <= X"13FC"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.13 (Time us:0.760) cnt:57(0x039)  I:0x12D0  Q:0x1CEB
+--				elsif ramping_cnt(15 downto 0) = "0000000000111001" then -- X"039"
+--					ramping_data_i <= X"12D0"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.14 (Time us:0.827) cnt:62(0x03E)  I:0x11F6  Q:0x1CEB  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000000111110" then -- X"03E"
+--					ramping_data_i <= X"11F6"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.15 (Time us:0.893) cnt:67(0x043)  I:0x111C  Q:0x1CEB  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000001000011" then -- X"043"
+--					ramping_data_i <= X"111C"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.16 (Time us:0.960) cnt:72(0x048)  I:0x1043  Q:0x1CEB  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000001001000" then -- X"048"
+--					ramping_data_i <= X"1043"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.17 (Time us:1.027) cnt:77(0x04D)  I:0x0F69  Q:0x1CEB  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000001001101" then -- X"04D"
+--					ramping_data_i <= X"0F69"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.18 (Time us:1.093) cnt:82(0x052)  I:0x0E8F  Q:0x1CEB
+--				elsif ramping_cnt(15 downto 0) = "0000000001010010" then -- X"052"
+--					ramping_data_i <= X"0E8F"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.19 (Time us:1.160) cnt:87(0x057)  I:0x0DEC  Q:0x1CEB  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000001010111" then -- X"057"
+--					ramping_data_i <= X"0DEC"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.20 (Time us:1.227) cnt:92(0x05C)  I:0x0D48  Q:0x1CEB  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000001011100" then -- X"05C"
+--					ramping_data_i <= X"0D48"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.21 (Time us:1.293) cnt:97(0x061)  I:0x0CA5  Q:0x1CEB  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000001100001" then -- X"061"
+--					ramping_data_i <= X"0CA5"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.22 (Time us:1.360) cnt:102(0x066) I:0x0C01  Q:0x1CEB  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000001100110" then -- X"066"
+--					ramping_data_i <= X"0C01"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.23 (Time us:1.427) cnt:107(0x06B) I:0x0B5E  Q:0x1CEB
+--				elsif ramping_cnt(15 downto 0) = "0000000001101011" then -- X"06B"
+--					ramping_data_i <= X"0B5E"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.24 (Time us:1.493) cnt:112(0x070) I:0x0AD6  Q:0x1CEB  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000001110000" then -- X"070"
+--					ramping_data_i <= X"0AD6"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.25 (Time us:1.560) cnt:117(0x075) I:0x0A4E  Q:0x1CEB  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000001110101" then -- X"075"
+--					ramping_data_i <= X"0A4E"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.26 (Time us:1.627) cnt:122(0x07A) I:0x09C5  Q:0x1CEB  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000001111010" then -- X"07A"
+--					ramping_data_i <= X"09C5"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.27 (Time us:1.693) cnt:127(0x07F) I:0x093D  Q:0x1CEB  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000001111111" then -- X"07F"
+--					ramping_data_i <= X"093D"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.28 (Time us:1.760) cnt:132(0x084) I:0x08B5  Q:0x1CEB
+--				elsif ramping_cnt(15 downto 0) = "0000000010000100" then -- X"084"
+--					ramping_data_i <= X"08B5"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.29 (Time us:1.827) cnt:137(0x089) I:0x083A  Q:0x1CEB  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000010001001" then -- X"089"
+--					ramping_data_i <= X"083A"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.30 (Time us:1.893) cnt:142(0x08E) I:0x07C0  Q:0x1CEB  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000010001110" then -- X"08E"
+--					ramping_data_i <= X"07C0"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.31 (Time us:1.960) cnt:147(0x093) I:0x0745  Q:0x1CEB  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000010010011" then -- X"093"
+--					ramping_data_i <= X"0745"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.32 (Time us:2.027) cnt:152(0x098) I:0x06CB  Q:0x1CEB  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000010011000" then -- X"098"
+--					ramping_data_i <= X"06CB"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.33 (Time us:2.093) cnt:157(0x09D) I:0x0650  Q:0x1CEB
+--				elsif ramping_cnt(15 downto 0) = "0000000010011101" then -- X"09D"
+--					ramping_data_i <= X"0650"; -- I data
+--					ramping_data_q <= X"1CEB"; -- Q data
+----No.34 (Time us:2.160) cnt:162(0x0A2) I:0x0635  Q:0x1D14  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000010100010" then -- X"0A2"
+--					ramping_data_i <= X"0635"; -- I data
+--					ramping_data_q <= X"1D14"; -- Q data
+----No.35 (Time us:2.227) cnt:167(0x0A7) I:0x061A  Q:0x1D3D  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000010100111" then -- X"0A7"
+--					ramping_data_i <= X"061A"; -- I data
+--					ramping_data_q <= X"1D3D"; -- Q data
+----No.36 (Time us:2.293) cnt:172(0x0AC) I:0x05FE  Q:0x1D65  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000010101100" then -- X"0AC"
+--					ramping_data_i <= X"05FE"; -- I data
+--					ramping_data_q <= X"1D65"; -- Q data
+----No.37 (Time us:2.360) cnt:177(0x0B1) I:0x05E3  Q:0x1D8E  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000010110001" then -- X"0B1"
+--					ramping_data_i <= X"05E3"; -- I data
+--					ramping_data_q <= X"1D8E"; -- Q data
+----No.38 (Time us:2.427) cnt:182(0x0B6) I:0x05C8  Q:0x1DB7
+--				elsif ramping_cnt(15 downto 0) = "0000000010110110" then -- X"0B6"
+--					ramping_data_i <= X"05C8"; -- I data
+--					ramping_data_q <= X"1DB7"; -- Q data
+----No.39 (Time us:2.493) cnt:187(0x0BB) I:0x05C8  Q:0x1DCF  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000010111011" then -- X"0BB"
+--					ramping_data_i <= X"05C8"; -- I data
+--					ramping_data_q <= X"1DCF"; -- Q data
+----No.40 (Time us:2.560) cnt:192(0x0C0) I:0x05C8  Q:0x1DE7  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000011000000" then -- X"0C0"
+--					ramping_data_i <= X"05C8"; -- I data
+--					ramping_data_q <= X"1DE7"; -- Q data
+----No.41 (Time us:2.627) cnt:197(0x0C5) I:0x05C8  Q:0x1DFE  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000011000101" then -- X"0C5"
+--					ramping_data_i <= X"05C8"; -- I data
+--					ramping_data_q <= X"1DFE"; -- Q data
+----No.42 (Time us:2.693) cnt:202(0x0CA) I:0x05C8  Q:0x1E16  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000011001010" then -- X"0CA"
+--					ramping_data_i <= X"05C8"; -- I data
+--					ramping_data_q <= X"1E16"; -- Q data
+----No.43 (Time us:2.760) cnt:207(0x0CF) I:0x05C8  Q:0x1E2E  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000011001111" then -- X"0CF"
+--					ramping_data_i <= X"05C8"; -- I data
+--					ramping_data_q <= X"1E2E"; -- Q data
+----No.44 (Time us:2.827) cnt:212(0x0D4) I:0x05C8  Q:0x1E46  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000011010100" then -- X"0D4"
+--					ramping_data_i <= X"05C8"; -- I data
+--					ramping_data_q <= X"1E46"; -- Q data
+----No.45 (Time us:2.893) cnt:217(0x0D9) I:0x05C8  Q:0x1E5E  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000011011001" then -- X"0D9"
+--					ramping_data_i <= X"05C8"; -- I data
+--					ramping_data_q <= X"1E5E"; -- Q data
+----No.46 (Time us:2.960) cnt:222(0x0DE) I:0x05C8  Q:0x1E75  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000011011110" then -- X"0DE"
+--					ramping_data_i <= X"05C8"; -- I data
+--					ramping_data_q <= X"1E75"; -- Q data
+----No.47 (Time us:3.027) cnt:227(0x0E3) I:0x05C8  Q:0x1E8D  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000011100011" then -- X"0E3"
+--					ramping_data_i <= X"05C8"; -- I data
+--					ramping_data_q <= X"1E8D"; -- Q data
+----No.48 (Time us:3.093) cnt:232(0x0E8) I:0x05C8  Q:0x1EA5
+--				elsif ramping_cnt(15 downto 0) = "0000000011101000" then -- X"0E8"
+--					ramping_data_i <= X"05C8"; -- I data
+--					ramping_data_q <= X"1EA5"; -- Q data
+----No.49 (Time us:3.160) cnt:237(0x0ED) I:0x05C8  Q:0x1EAF  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000011101101" then -- X"0ED"
+--					ramping_data_i <= X"05C8"; -- I data
+--					ramping_data_q <= X"1EAF"; -- Q data
+----No.50 (Time us:3.227) cnt:242(0x0F2) I:0x05C8  Q:0x1EB9  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000011110010" then -- X"0F2"
+--					ramping_data_i <= X"05C8"; -- I data
+--					ramping_data_q <= X"1EB9"; -- Q data
+----No.51 (Time us:3.293) cnt:247(0x0F7) I:0x05C8  Q:0x1EC4  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000011110111" then -- X"0F7"
+--					ramping_data_i <= X"05C8"; -- I data
+--					ramping_data_q <= X"1EC4"; -- Q data
+----No.52 (Time us:3.360) cnt:252(0x0FC) I:0x05C8  Q:0x1ECE  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000011111100" then -- X"0FC"
+--					ramping_data_i <= X"05C8"; -- I data
+--					ramping_data_q <= X"1ECE"; -- Q data
+----No.53 (Time us:3.427) cnt:257(0x101) I:0x05C8  Q:0x1ED8  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000100000001" then -- X"101"
+--					ramping_data_i <= X"05C8"; -- I data
+--					ramping_data_q <= X"1ED8"; -- Q data
+----No.54 (Time us:3.493) cnt:262(0x106) I:0x05C8  Q:0x1EE2  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000100000110" then -- X"106"
+--					ramping_data_i <= X"05C8"; -- I data
+--					ramping_data_q <= X"1EE2"; -- Q data
+----No.55 (Time us:3.560) cnt:267(0x10B) I:0x05C8  Q:0x1EEC  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000100001011" then -- X"10B"
+--					ramping_data_i <= X"05C8"; -- I data
+--					ramping_data_q <= X"1EEC"; -- Q data
+----No.56 (Time us:3.627) cnt:272(0x110) I:0x05C8  Q:0x1EF7  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000100010000" then -- X"110"
+--					ramping_data_i <= X"05C8"; -- I data
+--					ramping_data_q <= X"1EF7"; -- Q data
+----No.57 (Time us:3.693) cnt:277(0x115) I:0x05C8  Q:0x1F01  (new, interpolated)
+--				elsif ramping_cnt(15 downto 0) = "0000000100010101" then -- X"115"
+--					ramping_data_i <= X"05C8"; -- I data
+--					ramping_data_q <= X"1F01"; -- Q data
+----No.58 (Time us:3.760) cnt:282(0x11A) I:0x05C8  Q:0x1F0B
+--				elsif ramping_cnt(15 downto 0) = "0000000100011010" then -- X"11A"
+--					ramping_data_i <= X"05C8"; -- I data
+--					ramping_data_q <= X"1F0B"; -- Q data
+--				end if;		
 		end if;
 	end process;
 
 	process(RSTn_I, ramping_st, pll_75m_clk) 
 	begin
 		if RSTn_I = '0' or ramping_st = '1' then   -- X"0000"
---			ramping_data <= X"1C63"; -- rising I data	Excelitas
-			ramping_data <= X"1CA7"; -- rising I data	Phlux
+			ramping_data <= X"1C63"; -- rising I data	Excelitas
+--			ramping_data <= X"1CA7"; -- rising I data	Phlux
 		elsif pll_75m_clk'event and pll_75m_clk = '1' then	
 			if NIOSREG_GI.dac_iq_sel = '0' then
 				if ramping_cnt(0) = '1' then 
