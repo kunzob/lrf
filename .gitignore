@@ -26,3 +26,4 @@ rpb/software/rpb/version.h
 rpb/software/rpb/rx_profile.h
 rpb/LRF_RPB_*.cof
 rpb/2[0-9]*_*.cof
+rpb/export_db/

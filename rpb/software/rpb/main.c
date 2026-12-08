@@ -12,7 +12,6 @@ int main()
 	init_VALUE();
 
 	
-	rsPutnPort0("\n\r RPB start !!!");
 	waiting(1000) ;
 	
 	displayPROMPT();

@@ -64,7 +64,7 @@ void rsPutnPort1(alt_u8 *s)
 
 void displayPROMPT(void)
 {
-	rsPutnPort0("\n\r-> ");
+	rsPutnPort0("\n\r>");
 }
 
 void debug_HANDLER(void)
@@ -923,10 +923,8 @@ static int prepare_single_shot(void)
 
 void initialize_TXM_RXM(void)
 {
-    unsigned char text[32];
     if (!prepare_single_shot()) return;
-    sprintf((char *)text, "\n\rDAC:%04X, TXM: 1hz Single,\n", APD_CAL.code_ref);
-    rsPutnPort0(text);
+    rsPutnPort0("\n\rTXM: 1hz, Single mode\n");
 }
 
 void rng_cnt_read(void)
