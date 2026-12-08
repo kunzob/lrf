@@ -54,7 +54,8 @@ set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_S5_BME_CS_PO
 set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_SPI_SCLK_PO
 set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_SPI_SDI_PO
 set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_SPI_SDO_PI
-set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to F_SPI_SDO_PI
+# 261208 removed: weak pull-up held BME280 SDO high while VDDIO off (datasheet 3.2)
+# set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to F_SPI_SDO_PI
 set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to OSC_CLK_50M_PI
 set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_PMON_I2C0_SCLK
 set_instance_assignment -name IO_STANDARD "3.3-V LVCMOS" -to F_PMON_I2C0_SDAT

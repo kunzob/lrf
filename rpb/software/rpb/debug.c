@@ -901,6 +901,7 @@ static int prepare_single_shot(void)
         bp_write(TXM_UART_ST_CS, 0u);
     bp_write(PWR_SAVE_CS, 0x1111u);
     waiting(5000);
+    usleep(2500); /* 261208: FPGA holds SCLK/MOSI low for 2 ms after RXM 3.3 V on */
     bp_write(AD_SPI_CMD_REG_CS, AD5683_CMD_WRITE_UPDATE | (APD_CAL.code_ref << 4));
     
     usleep(5000);
