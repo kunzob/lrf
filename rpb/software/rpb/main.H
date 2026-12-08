@@ -27,6 +27,11 @@
 #define NIOS_VER_M			0x0
 #define NIOS_VER_L			0x1
 
+// Firmware version (read by tools/build.sh for the output file name)
+#define FW_VER_MAJOR 1
+#define FW_VER_MINOR 0
+#define FW_VER_PATCH 1
+
 //260502 #define MAX_DBGARG			10
 #define MAX_DBGARG			100
 #define MAX_DBGSTR			1000 // 55

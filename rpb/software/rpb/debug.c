@@ -706,6 +706,7 @@ void lasing_start(void)
 {
     alt_32 temperature;
     unsigned int code;
+    unsigned char text[16];
 
     if (!prepare_single_shot()) return;
     if (!bme280_read_centiC(&temperature) || !apd_dac_code(temperature, &code)) {
@@ -715,6 +716,9 @@ void lasing_start(void)
     }
     bp_write(AD_SPI_CMD_REG_CS, AD5683_CMD_WRITE_UPDATE | (code << 4));
     usleep(5000);
+    /* Build 3: report the compensation temperature (centi-degrees C), then fire. */
+    sprintf((char *)text, "\n\rT:%ld\n", (long)temperature);
+    rsPutnPort0(text);
     if (accumulate()) max_bin_read(HIST_SCAN_MIN_CNT_DEF);
 }
 
