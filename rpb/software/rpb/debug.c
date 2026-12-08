@@ -557,7 +557,7 @@ void dac_sram(void)
 
 
 
-/* LAS/INIT APD compensation in whole-degree temperature bands. Current calibrated receiver: Phlux.
+/* LAS/INIT APD compensation in whole-degree temperature bands. Receiver: see profile below.
  * Numeric DAC bounds are NOT breakdown-voltage limits.
  * INIT and LAS update bias; TMP only measures and STT only starts acquisition.
  */
@@ -569,7 +569,19 @@ typedef struct {
     unsigned int code_ref;
     alt_32 k_x1000;
 } apd_cal_t;
-static const apd_cal_t APD_CAL = { 0x5F78u, 5308L };
+/* Receiver profile: selected at build time by tools/build.sh, which writes
+ * rx_profile.h (one RX_<TYPE>_<UNIT> define). 25 C DAC code, slope x1000. */
+#if   defined(RX_PHLUX_5)
+static const apd_cal_t APD_CAL = { 0x5F78u,  5308L };   /* 60.32 V @25 C, 13.5 mV/C */
+#elif defined(RX_EXCELITAS_1) || defined(RX_EXCELITAS_4)
+static const apd_cal_t APD_CAL = { 0x57F9u, 55043L };   /* 54.94 V @25 C, 0.14 V/C */
+#elif defined(RX_EXCELITAS_3)
+static const apd_cal_t APD_CAL = { 0x52C0u, 55043L };   /* 51.74 V @25 C, 0.14 V/C */
+#elif defined(RX_EXCELITAS_5)
+static const apd_cal_t APD_CAL = { 0x51ECu, 55043L };   /* 52.14 V @25 C, 0.14 V/C */
+#else
+#error "No receiver profile: build with tools/build.sh <TYPE> <UNIT>"
+#endif
 
 static unsigned int bme280_read_byte(unsigned int reg)
 {
