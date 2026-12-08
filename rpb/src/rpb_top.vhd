@@ -429,7 +429,7 @@ begin
 --                    '1' ;  
   F_SPI_SCLK_PO  <= ad_spi_if_gr.spi_if_clk when ad_spi_if_gr.spi_if_csn = '0' else 
 					t_spi_if_gr.spi_if_clk when t_spi_if_gr.spi_if_csn = '0' else
-                    '1' ;  
+                    niosreg_gr.pwr_ru_3_3v_v ;  -- 261208 idle low while RXM 3.3V off (back-power fix)
 --  F_SPI_SCLK_PO  <= t_spi_if_gr.spi_if_clk when t_spi_if_gr.spi_if_csn = '0' else '1' ;  
 
 
@@ -439,7 +439,7 @@ begin
 --                    '1' ;  
   F_SPI_SDI_PO  <=  ad_spi_if_gr.spi_if_mosi when ad_spi_if_gr.spi_if_csn = '0' else
 					t_spi_if_gr.spi_if_mosi when t_spi_if_gr.spi_if_csn = '0' else  
-                    '1' ;  
+                    niosreg_gr.pwr_ru_3_3v_v ;  -- 261208 idle low while RXM 3.3V off (back-power fix)
 --   F_SPI_SDI_PO  <=  t_spi_if_gr.spi_if_mosi when t_spi_if_gr.spi_if_csn = '0' else '1' ;   
                      
   
