@@ -286,6 +286,8 @@ architecture behave of rpb_top is
   signal spi_if_gr           : SPI_IF_Form ;
   signal ad_spi_if_gr           : AD_SPI_IF_Form ;
   signal t_spi_if_gr           : T_SPI_IF_Form ;
+  signal rxm_io_cnt            : integer range 0 to 100000 ;  -- 261208 BME280 power-up hold counter
+  signal rxm_io_ok             : std_logic ;                  -- 261208 '1' = RXM 3.3 V on for >= 2 ms
   signal pcb_ver_v       : std_logic_vector(2 downto 0) ;  
   
   signal board_info_v	: std_logic_vector(31 downto 0) ;  
@@ -413,7 +415,28 @@ begin
   ad_spi_block_rstn <= bd_rst_n and niosreg_gr.pwr_fpga_save; 
   t_spi_block_rstn <= bd_rst_n and niosreg_gr.pwr_fpga_save; 
   
-  F_S5_BME_CS_PO <= t_spi_if_gr.spi_if_csn_ab ;  
+-- 261208 BME280 datasheet 3.2: no interface pin high while VDDIO is off.
+-- Hold BME_CS, SCLK and MOSI low until RXM 3.3 V has been enabled for 2 ms
+-- (rail ramp ~0.5 ms + BME280 start-up 2 ms). Firmware waits >= 2.5 ms after
+-- enabling the rail before the first SPI transfer.
+  process(bd_rst_n, clk_gr.main)
+  begin
+    if bd_rst_n = '0' then
+      rxm_io_cnt <= 0 ;
+      rxm_io_ok  <= '0' ;
+    elsif rising_edge(clk_gr.main) then  -- 50 MHz
+      if niosreg_gr.pwr_ru_3_3v_v = '0' then
+        rxm_io_cnt <= 0 ;
+        rxm_io_ok  <= '0' ;
+      elsif rxm_io_cnt = 100000 then     -- 2 ms
+        rxm_io_ok  <= '1' ;
+      else
+        rxm_io_cnt <= rxm_io_cnt + 1 ;
+      end if;
+    end if;
+  end process;
+
+  F_S5_BME_CS_PO <= t_spi_if_gr.spi_if_csn_ab and rxm_io_ok ;  -- 261208 low while RXM off / settling
   t_spi_block_a : t_spi_block
   port map(
     RSTn_I       =>  t_spi_block_rstn and niosreg_gr.bp_rst_n ,  --: in  std_logic ;
@@ -427,9 +450,10 @@ begin
 --  F_SPI_SCLK_PO  <= spi_if_gr.spi_if_clk when spi_if_gr.spi_if_csn = '0' else 
 --					t_spi_if_gr.spi_if_clk when t_spi_if_gr.spi_if_csn = '0' else
 --                    '1' ;  
-  F_SPI_SCLK_PO  <= ad_spi_if_gr.spi_if_clk when ad_spi_if_gr.spi_if_csn = '0' else 
+  F_SPI_SCLK_PO  <= '0' when rxm_io_ok = '0' else  -- 261208 low while RXM off / settling (BME280 3.2)
+                    ad_spi_if_gr.spi_if_clk when ad_spi_if_gr.spi_if_csn = '0' else 
 					t_spi_if_gr.spi_if_clk when t_spi_if_gr.spi_if_csn = '0' else
-                    niosreg_gr.pwr_ru_3_3v_v ;  -- 261208 idle low while RXM 3.3V off (back-power fix)
+                    '1' ;
 --  F_SPI_SCLK_PO  <= t_spi_if_gr.spi_if_clk when t_spi_if_gr.spi_if_csn = '0' else '1' ;  
 
 
@@ -437,9 +461,10 @@ begin
 --  F_SPI_SDI_PO  <=  spi_if_gr.spi_if_mosi when spi_if_gr.spi_if_csn = '0' else
 --					t_spi_if_gr.spi_if_mosi when t_spi_if_gr.spi_if_csn = '0' else  
 --                    '1' ;  
-  F_SPI_SDI_PO  <=  ad_spi_if_gr.spi_if_mosi when ad_spi_if_gr.spi_if_csn = '0' else
+  F_SPI_SDI_PO  <=  '0' when rxm_io_ok = '0' else  -- 261208 low while RXM off / settling (BME280 3.2)
+                    ad_spi_if_gr.spi_if_mosi when ad_spi_if_gr.spi_if_csn = '0' else
 					t_spi_if_gr.spi_if_mosi when t_spi_if_gr.spi_if_csn = '0' else  
-                    niosreg_gr.pwr_ru_3_3v_v ;  -- 261208 idle low while RXM 3.3V off (back-power fix)
+                    '1' ;
 --   F_SPI_SDI_PO  <=  t_spi_if_gr.spi_if_mosi when t_spi_if_gr.spi_if_csn = '0' else '1' ;   
                      
   
