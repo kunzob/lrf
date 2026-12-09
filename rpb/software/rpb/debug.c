@@ -880,7 +880,16 @@ void lasing_start(void)
         while ((alt_u32)(t_dac - (alt_u32)usec_timer_snap()) < APD_BIAS_SETTLE_US * 50u) { }
         apd_bias_settled = 1u;
     }
-    if (accumulate()) max_bin_read(HIST_SCAN_MIN_CNT_DEF);   /* switches TXM/RXM off */
+    if (accumulate()) {
+        unsigned char text[32];
+        /* 261209: rails off first (max_bin_read does the same), so the
+         * print does not keep TXM/RXM on. Line 1: measured BME280
+         * temperature (centi-C) and the DAC code applied for this LAS. */
+        bp_write(PWR_SAVE_CS, 1u);
+        sprintf((char *)text, "\n\rT:%ld V:%04X\n", (long)temperature, code);
+        rsPutnPort0(text);
+        max_bin_read(HIST_SCAN_MIN_CNT_DEF);                  /* TD/TDC line */
+    }
 }
 
 void dac_trg(void)
