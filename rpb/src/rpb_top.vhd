@@ -288,6 +288,8 @@ architecture behave of rpb_top is
   signal t_spi_if_gr           : T_SPI_IF_Form ;
   signal rxm_io_cnt            : integer range 0 to 100000 ;  -- 261208 BME280 power-up hold counter
   signal rxm_io_ok             : std_logic ;                  -- 261208 '1' = RXM 3.3 V on for >= 2 ms
+  signal ad_csn_sr             : std_logic_vector(2 downto 0) ; -- 261209 AD5683 SYNC history (50 MHz)
+  signal ad_win                : std_logic ;                  -- 261209 '1' = AD5683 frame + 40-60 ns after SYNC rise
   signal pcb_ver_v       : std_logic_vector(2 downto 0) ;  
   
   signal board_info_v	: std_logic_vector(31 downto 0) ;  
@@ -450,8 +452,27 @@ begin
 --  F_SPI_SCLK_PO  <= spi_if_gr.spi_if_clk when spi_if_gr.spi_if_csn = '0' else 
 --					t_spi_if_gr.spi_if_clk when t_spi_if_gr.spi_if_csn = '0' else
 --                    '1' ;  
-  F_SPI_SCLK_PO  <= '0' when rxm_io_ok = '0' else  -- 261208 low while RXM off / settling (BME280 3.2)
-                    ad_spi_if_gr.spi_if_clk when ad_spi_if_gr.spi_if_csn = '0' else 
+-- 261209 APD bias DAC (AD5683, VLOGIC on +3V3_F) must be writable while the
+-- RXM 3.3 V is off (25 C code at boot, before TXM/RXM on). An AD5683 frame
+-- (SYNC low, ~1 us) always gets the bus. Outside an AD5683 frame the 261208
+-- rule stays: SCLK/MOSI low while RXM 3.3 V is off or settling.
+-- While RXM is off SCLK idles low. ad_win keeps the AD5683 clock selected
+-- for 40-60 ns after SYNC rises (that clock is '1' once SYNC is high), so SCLK
+-- only drops after AD5683 t11 (SYNC rise to SCLK fall >= 10 ns) and that edge
+-- is never counted as a 25th clock. ad_win has one input held at '1' across
+-- the SYNC rise, so the mux select does not change there (no hazard).
+  process(bd_rst_n, clk_gr.main)
+  begin
+    if bd_rst_n = '0' then
+      ad_csn_sr <= (others => '1') ;
+    elsif rising_edge(clk_gr.main) then  -- 50 MHz
+      ad_csn_sr <= ad_csn_sr(1 downto 0) & ad_spi_if_gr.spi_if_csn ;
+    end if;
+  end process;
+  ad_win <= '1' when ad_spi_if_gr.spi_if_csn = '0' or ad_csn_sr /= "111" else '0' ;
+
+  F_SPI_SCLK_PO  <= ad_spi_if_gr.spi_if_clk when ad_win = '1' else  -- 261209 AD5683 frame first
+                    '0' when rxm_io_ok = '0' else  -- 261208 low while RXM off / settling (BME280 3.2)
 					t_spi_if_gr.spi_if_clk when t_spi_if_gr.spi_if_csn = '0' else
                     '1' ;
 --  F_SPI_SCLK_PO  <= t_spi_if_gr.spi_if_clk when t_spi_if_gr.spi_if_csn = '0' else '1' ;  
@@ -461,8 +482,8 @@ begin
 --  F_SPI_SDI_PO  <=  spi_if_gr.spi_if_mosi when spi_if_gr.spi_if_csn = '0' else
 --					t_spi_if_gr.spi_if_mosi when t_spi_if_gr.spi_if_csn = '0' else  
 --                    '1' ;  
-  F_SPI_SDI_PO  <=  '0' when rxm_io_ok = '0' else  -- 261208 low while RXM off / settling (BME280 3.2)
-                    ad_spi_if_gr.spi_if_mosi when ad_spi_if_gr.spi_if_csn = '0' else
+  F_SPI_SDI_PO  <=  ad_spi_if_gr.spi_if_mosi when ad_win = '1' else  -- 261209 AD5683 frame first
+                    '0' when rxm_io_ok = '0' else  -- 261208 low while RXM off / settling (BME280 3.2)
 					t_spi_if_gr.spi_if_mosi when t_spi_if_gr.spi_if_csn = '0' else  
                     '1' ;
 --   F_SPI_SDI_PO  <=  t_spi_if_gr.spi_if_mosi when t_spi_if_gr.spi_if_csn = '0' else '1' ;   
@@ -625,7 +646,9 @@ begin
   );
 -----------------------------------------------------
 
-  F_LT3482_SHDN    <= spi_block_rstn and niosreg_gr.bp_rst_n ; -- AG19
+-- 261209 LT3482 SHDN (U16 pin 12) under firmware control (reg 0x037 bit 0,
+-- reset '0'). Still forced low in reset and in Standby (pwr_fpga_save = 0).
+  F_LT3482_SHDN    <= niosreg_gr.apd_shdn_reg_v and spi_block_rstn and niosreg_gr.bp_rst_n ; -- AG19
 -----------------------------------------------------
   F_S5_AD5683_CS    <= ad_spi_if_gr.spi_if_csn; -- AC22  
   ad_spi_block_a : ad_spi_block
