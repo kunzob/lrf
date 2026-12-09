@@ -3,7 +3,7 @@
 static int prepare_single_shot(void);
 static void las_rails_on(void);
 static int las_txm_start(void);
-static void apd_bias_unsettle(void);
+static void rails_on(void);
 extern alt_32 usec_timer_snap(void);
 static void bit_command(unsigned int which);
 static void pulse_delay(void);
@@ -119,7 +119,6 @@ static void opm_set_standby(void)
 {
     if (opm != OPM_STANDBY) {
         bp_write(PWR_SAVE_CS, 0x0u);       /* rails off + pwr_fpga_save = 0 */
-        apd_bias_unsettle();               /* SHDN low: LT3482 off */
         opm = OPM_STANDBY;
     }
 }
@@ -690,28 +689,25 @@ static const apd_cal_t APD_CAL = { 0x5F78u, 6881L };   /* 261209 Phlux: 60.32 V 
 /* 261209 AD5683 write (DAC + input register). VDD on DVDD_5V0 and VLOGIC on
  * +3V3_F are always on, so the code is kept while TXM/RXM are off, and the
  * FPGA passes this frame even when the RXM 3.3 V is off. A frame takes
- * about 1 us; 10 us covers it. LT3482 CTRL has a 1 ms RC (R84/C84): wait
- * >= 5 ms (APD_BIAS_SETTLE_US) after a change before lasing. */
+ * about 1 us; 10 us covers it. LT3482 CTRL has a 1 ms RC (R84/C84).
+ * 261209 (kunshe): every DAC write is followed by a fixed 5 ms wait. */
 #define APD_BIAS_SETTLE_US 5000u
+/* 261209 (kunshe): every TXM/RXM power-on is followed by a timed 5 ms wait
+ * (replaces 2.5 ms + waiting(5000)/waiting(1000)). Covers the BME280 2 ms
+ * start-up, so LAS/TMP read the BME280 without an extra margin. */
+#define RAILS_ON_SETTLE_US 5000u
 
-/* 261209 LAS speed-up: the bias only needs the 5 ms settle when the code
- * changed or the LT3482 was shut down (SHDN low: Standby, PWR 0) since the
- * last settle. apd_bias_settled = 1 means the LT3482 has run >= 5 ms with
- * SHDN high at apd_code_set. */
-static unsigned int apd_code_set = 0xFFFFFFFFu;
-static unsigned int apd_bias_settled = 0u;
-
-static void apd_bias_unsettle(void)
+static void rails_on(void)
 {
-    apd_bias_settled = 0u;
+    bp_write(PWR_SAVE_CS, 0x1111u);
+    usleep(RAILS_ON_SETTLE_US);
 }
 
 static void apd_dac_write(unsigned int code)
 {
     bp_write(AD_SPI_CMD_REG_CS, AD5683_CMD_WRITE_UPDATE | ((code & 0xFFFFu) << 4));
     usleep(10);
-    if (code != apd_code_set) apd_bias_settled = 0u;   /* same code: no step */
-    apd_code_set = code;
+    usleep(APD_BIAS_SETTLE_US);
 }
 
 static unsigned int bme280_read_byte(unsigned int reg)
@@ -829,11 +825,8 @@ void temp_read(void)
     unsigned char text[32];
     unsigned int powered_here = bp_read(PWR_SAVE_CS) != 0x1111u;
 
-    if (powered_here) {
-        bp_write(PWR_SAVE_CS, 0x1111u);
-        waiting(5000);
-    }
-    if (!bme280_read_centiC(&temperature)) {
+    if (powered_here) rails_on();          /* 5 ms */
+    if (!bme280_read_centiC_wait(&temperature, 0u)) {
         if (powered_here) bp_write(PWR_SAVE_CS, 1u);
         rsPutnPort0("\n\rTEMP ERR\n");
         return;
@@ -859,12 +852,8 @@ void lasing_start(void)
     alt_32 temperature;
     unsigned int code;
 
-    alt_u32 t_dac;
-
-    /* 261209 LAS: TXM/RXM on, 2.5 ms, BME280 (no extra 5 ms), compensated
-     * code, then TXM ready + packet while the bias settles; lase only after
-     * >= 5 ms from the DAC write. The settle is skipped when the code did
-     * not change and the LT3482 has stayed on since it last settled.
+    /* 261209 LAS: TXM/RXM on, 5 ms, BME280, compensated code, 5 ms,
+     * TXM ready + packet, lase, TXM/RXM off, print T/V and TD/TDC.
      * The DAC keeps the compensated code afterwards. LT3482 SHDN is not
      * touched (FPGA logic, as in 8963610). */
     las_rails_on();
@@ -873,13 +862,8 @@ void lasing_start(void)
         rsPutnPort0("\n\rTEMP ERR\n");
         return;
     }
-    apd_dac_write(code);
-    t_dac = (alt_u32)usec_timer_snap();       /* 50 MHz down-counter */
+    apd_dac_write(code);                      /* + 5 ms */
     if (!las_txm_start()) return;             /* TXM ERR: rails already off */
-    if (!apd_bias_settled) {
-        while ((alt_u32)(t_dac - (alt_u32)usec_timer_snap()) < APD_BIAS_SETTLE_US * 50u) { }
-        apd_bias_settled = 1u;
-    }
     if (accumulate()) {
         unsigned char text[32];
         /* 261209: rails off first (max_bin_read does the same), so the
@@ -1059,11 +1043,8 @@ static void las_rails_on(void)
     waiting(1000);
     if ((bp_read(PWR_SAVE_CS) & 0x1000u) == 0u)
         bp_write(TXM_UART_ST_CS, 0u);
-    bp_write(PWR_SAVE_CS, 0x1111u);
-    waiting(5000);
-    usleep(2500); /* 261208: BME280 SPI blocked for 2 ms after RXM 3.3 V on */
+    rails_on();                            /* 5 ms (BME280 SPI hold 2 ms) */
     /* 261209: no APD DAC write here; the caller sets the bias. */
-    waiting(1000);
 }
 
 static int las_txm_start(void)
@@ -1289,9 +1270,7 @@ static int bit_execute(unsigned int which, bit_result *r)
         return 1;
     }
     if (power != 1u) return 0;             /* unknown partial state: do not touch */
-    bp_write(PWR_SAVE_CS, 0x1111u);
-    waiting(5000);
-    usleep(2500);                          /* 261209: 2.5 ms after TXM/RXM on */
+    rails_on();                            /* 5 ms */
     /* 261209: APD DAC left as it is (set at boot / by LAS). */
     bit_run(which, r);
     bp_write(PWR_SAVE_CS, 1u);
@@ -1384,9 +1363,8 @@ static unsigned int pdl_read(char *delay)
     usec_timer_start();
     if (power == 1u) {                          /* TXM off: power up, wait for 0x79 */
         bp_write(TXM_UART_ST_CS, 0u);
-        bp_write(PWR_SAVE_CS, 0x1111u);
+        rails_on();                             /* 5 ms */
         powered_here = 1u;
-        waiting(5000);
         /* 261209: APD DAC left as it is (no bias change for PDL). */
         start = (alt_u32)usec_timer_snap();
         while (bp_read(TXM_UART_ST_CS) != 0x79u) {
@@ -1444,12 +1422,10 @@ void apd_bias_startup(void)
         rsPutnPort0((alt_u8 *)"\n\rBIT PWR ERR\n");
         return;
     }
-    bp_write(PWR_SAVE_CS, 0x1111u);
-    usleep(2500);
-    apd_dac_write(APD_CAL.code_ref);
+    rails_on();                            /* 5 ms */
+    apd_dac_write(APD_CAL.code_ref);       /* + 5 ms */
     bit_run(1u, &r);                       /* IBIT */
     bit_run(2u, &rp);                      /* PBIT, result not printed */
-    apd_bias_settled = 1u;                 /* IBIT + PBIT take > 70 ms */
     bp_write(PWR_SAVE_CS, 1u);
     sprintf((char *)line, "\n\rRAM:%u\n", bit_ram_tested_bytes);
     rsPutnPort0(line);
@@ -1462,9 +1438,7 @@ void initialize_TXM_RXM(void)
     unsigned char text[32];
     if (!prepare_single_shot()) return;
     /* 261209: INIT writes the 25 C code (SHDN is FPGA logic). */
-    apd_dac_write(APD_CAL.code_ref);
-    usleep(APD_BIAS_SETTLE_US);
-    apd_bias_settled = 1u;
+    apd_dac_write(APD_CAL.code_ref);       /* + 5 ms */
     sprintf((char *)text, "\n\rDAC:%04X, TXM: 1hz Single,\n", APD_CAL.code_ref);
     rsPutnPort0(text);
 }
@@ -1777,7 +1751,6 @@ void power_save(void)
 	
 	DEBUG_CONTEXT *pDbg = (DEBUG_CONTEXT *)&debug_st;
 	data = str32hex(debug_st.argv[1]) ;
-	if ((data & 0x1u) == 0u) apd_bias_unsettle();   /* 261209: SHDN low */
 		
 	if (data == 0x0)
 	{
@@ -2498,7 +2471,7 @@ void host_power_save(void)
 		bp_write(PWR_SAVE_CS, 0x1);
 	}
 	else if (data == 0x2){ // power normal
-		bp_write(PWR_SAVE_CS, 0x1111);
+		rails_on();                        // 261209: + 5 ms
 	}
 }
 
@@ -2654,7 +2627,7 @@ void host_cmd(void)
 			
 		}
 		else if (str_cmp(debug_st.argv[2], "2*E2") == 0) {
-			bp_write(PWR_SAVE_CS, 0x1111)  ;
+			rails_on();                    // 261209: + 5 ms
 			rsPutcPort0(0x0D);	 // imsi add
 			// >AC*84<0D> : 0x3E 0x41 0x43 0x2A 0x38 0x34 0x0D
 			rsPutcPort0(0x3E);
