@@ -145,6 +145,7 @@ ELF := rpb.elf
 C_SRCS += common.c
 C_SRCS += debug.c
 C_SRCS += main.c
+C_SRCS += rx_filter.c
 CXX_SRCS :=
 ASM_SRCS :=
 

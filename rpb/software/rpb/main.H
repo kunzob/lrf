@@ -77,8 +77,6 @@
 #define SIG_TEST_PST_CS		0x19 // Self Test sig position
 #define SIG_TEST_PHASE_CS	0x1a // Self Test sig phase
 #define TOTAL_TEST_END_CS   0x1e // Test end sig -- 261116
-// interval 5msec
-#define RCV_TRSD_CS			0x20 
 
 // interval 80msec auto report
 #define INTV_80M_MASK_CS	0x22 // auto report mask
@@ -124,8 +122,7 @@
 
 #define BD_RESET_CS	0xDEAD // board reset
 
-#define HIST_SCAN_MIN_CNT_DEF 0xAu
-#define HIST_SCAN_FIRST_BIN 21u
+#define HIST_SCAN_FIRST_BIN 20u	/* bins 0..19 excluded */
 #define HIST_SCAN_LAST_BIN 14999u
 
 // Variables...
@@ -223,11 +220,8 @@ void rsPutnPort1(alt_u8 *s);
 
 void ipm_read(void);
 void pdown_write(void);
-void rcv_threshold(void);
 void rng_cnt_read(void);
-void max_bin_read(unsigned int min_cnt); 
-unsigned int scan_min_cnt_arg(void);
-void cnt_read_new(void);
+#include "rx_filter.h"
 int bme280_read_centiC(alt_32 *temperature);
 int apd_dac_code(alt_32 t_centi, unsigned int *code_out);
 void lasing_start(void);

@@ -230,10 +230,12 @@ void debug_HANDLER(void)
 			else if (str_cmp(debug_st.argv[0], "LAS") == 0) lasing_start() ;
 			else if (str_cmp(debug_st.argv[0], "INIT") == 0) initialize_TXM_RXM();
 			else if (str_cmp(debug_st.argv[0], "STT") == 0) test_start() ;
-			else if (str_cmp(debug_st.argv[0], "MAX") == 0) max_bin_read(scan_min_cnt_arg()) ; // Find the Max distance target, MAX [hex count floor]
+			else if (str_cmp(debug_st.argv[0], "MAX") == 0) rx_measure_report() ; // nearest targets (rx_filter.c): TD/TDC + TN lines
 			else if (str_cmp(debug_st.argv[0], "ACL") == 0) acc_clear() ;
 			
-			else if (str_cmp(debug_st.argv[0], "CNT2") == 0) cnt_read_new();
+			else if (str_cmp(debug_st.argv[0], "CNT2") == 0) rx_raw_dump();	// raw window dump, no floor
+			else if (str_cmp(debug_st.argv[0], "RXF") == 0) rx_cmd_params();	// RXF [alpha_x10 beta 3|5]
+			else if (str_cmp(debug_st.argv[0], "RXD") == 0) rx_cmd_debug();	// detector internals
 			else if (str_cmp(debug_st.argv[0], "CNT") == 0) cnt_read() ;	
 			else if (str_cmp(debug_st.argv[0], "DCLK") == 0) dac_clk() ;	
 			// else if (str_cmp(debug_st.argv[0], "DINT") == 0) dac_init() ;
@@ -264,7 +266,6 @@ void debug_HANDLER(void)
 			else if (str_cmp(debug_st.argv[0], "SWU") == 0) sw_shutdown_clr() ;
 			else if (str_cmp(debug_st.argv[0], "STP") == 0) cont_stop() ;
 			else if (str_cmp(debug_st.argv[0], "TMP") == 0) temp_read() ;
-			else if (str_cmp(debug_st.argv[0], "TRS") == 0) rcv_threshold() ;	
 			else if (str_cmp(debug_st.argv[0], "TRST") == 0) trst_write() ; 
 			else if (str_cmp(debug_st.argv[0], "TSPW") == 0) tspi_write() ;
 			else if (str_cmp(debug_st.argv[0], "TSPR") == 0) tspi_read() ;		
@@ -544,7 +545,7 @@ void cnt_read(void)
 //	DEBUG_CONTEXT *pDbg = (DEBUG_CONTEXT *)&debug_st;
     rsPutnPort0("\n") ;
 	
-	min_cnt = (debug_st.argc > 1) ? scan_min_cnt_arg() : 4u; // Preserve CNT listing default; peak default changed separately.
+	min_cnt = (debug_st.argc > 1) ? str32hex(debug_st.argv[1]) : 0u; // CNT [hex floor]; default lists every non-zero bin
 
 	offset_adc = bp_read(OFFSET_ADC_CS) ; 
 	offset_cnt = bp_read(OFFSET_CNT_CS) ; 
@@ -613,7 +614,7 @@ void cont_stop(void)
 	bp_write(HZ_STOP_CS, 0) ;	
 	waiting(1000);
 	
-	max_bin_read(HIST_SCAN_MIN_CNT_DEF);
+	rx_measure_report();
 	
     
 
@@ -868,13 +869,13 @@ void lasing_start(void)
     if (!las_txm_start()) return;             /* TXM ERR: rails already off */
     if (accumulate()) {
         unsigned char text[48];
-        /* 261209: rails off first (max_bin_read does the same), so the
+        /* 261209: rails off first (rx_measure_report does the same), so the
          * print does not keep TXM/RXM on. Line 1: measured BME280
          * temperature (centi-C) and the DAC code applied for this LAS. */
         bp_write(PWR_SAVE_CS, 1u);
         sprintf((char *)text, "\n\rT:%ld V:%04X\n", (long)temperature, code);
         rsPutnPort0(text);
-        max_bin_read(HIST_SCAN_MIN_CNT_DEF);                  /* TD/TDC line */
+        rx_measure_report();                  /* TD/TDC + TN lines */
     }
 }
 
@@ -951,79 +952,6 @@ void range_conf(void)
 		bp_write(RANGE_END_CS, str32hex(debug_st.argv[2])) ; 
 	}
 }
-
-/* ---------------------------------------------------------------------
- *  cnt_read_new() strict-bounds variant of cnt_read
- *  Window: 22 <= bin <= 14950, EXCLUDING notch 12281..12287
- *          (word loop i = 11 .. 7475, with per-half-word filter)
- *  Matches the bin window used by max_bin_read so CNT and MAX agree.
- *  Ignored: bins 0..21 (near-field clutter), 12281..12287 (notch),
- *           and 14951+ (far-field tail).
- *  Behaviour otherwise identical to legacy cnt_read: streams every
- *  bin with count > 8 (noise floor) out UART0 with BCD-decoded offset.
- * ------------------------------------------------------------------- */
-void cnt_read_new(void)
-{
-	alt_u16	i ;
-	alt_u16	j ;
-	alt_u16	offset_cnt_sum;
-	alt_u16	offset_cnt_1;
-	alt_u16	offset_cnt_2;
-
-	unsigned int	data, data_a, data_b;
-	unsigned int	offset_adc, offset_cnt;
-	unsigned int	bin_b, bin_a;
-	int             b_ok, a_ok;
-
-	unsigned char	out_str[MAX_DBGSTR];
-
-    rsPutnPort0("\n") ;
-
-	offset_adc = bp_read(OFFSET_ADC_CS) ;
-	offset_cnt = bp_read(OFFSET_CNT_CS) ;
-	offset_cnt_1 = 0xf & offset_cnt ;
-	offset_cnt_2 = (0xf & (offset_cnt>>4))*10 ;
-	offset_cnt_sum = offset_cnt_1 + offset_cnt_2 ;
-	j = offset_cnt_sum ;
-
-	/* Strict-bounds window: bins 22..14950 minus notch 12281..12287. */
-	/* Lower bound 22 is word-aligned via i>=11; upper bound and notch */
-	/* are not word-aligned, so each half-word is filtered explicitly. */
-	/* Amplitude threshold: ignore bins with count <= 8 (noise floor). */
-	for (i = 11; i < 7476; i++)	{
-		data = bp_read(0x2000 + i) ;
-		data_a = 0xffff & data;
-		data_b = 0xffff & (data >> 16);
-
-		bin_b = (unsigned int)i * 2u;
-		bin_a = bin_b + 1u;
-		b_ok = (bin_b <= 14950u) && !(bin_b >= 12281u && bin_b <= 12287u);
-		a_ok = (bin_a <= 14950u) && !(bin_a >= 12281u && bin_a <= 12287u);
-
-		if (offset_adc == 0xa) {
-			if (b_ok && data_b > 8) {
-			sprintf(out_str, "\n\r %d, %04X ", i*2+j, data_b) ;
-			rsPutnPort0(out_str) ;
-			}
-			if (a_ok && data_a > 8) {
-			sprintf(out_str, "\n\r %d, %04X ", i*2+1+j, data_a) ;
-			rsPutnPort0(out_str) ;
-			}
-		}
-		else if (offset_adc == 0xd) {
-			if (b_ok && data_b > 8) {
-			sprintf(out_str, "\n\r %d, %04X ", i*2-j, data_b) ;
-			rsPutnPort0(out_str) ;
-			}
-			if (a_ok && data_a > 8) {
-			sprintf(out_str, "\n\r %d, %04X ", i*2+1-j, data_a) ;
-			rsPutnPort0(out_str) ;
-			}
-		}
-	}
-}
-
-
 
 
 /* ---------------------------------------------------------------------
@@ -1547,98 +1475,6 @@ void rng_cnt_read(void)
     displayPROMPT();
 }
 
-/* ---------------------------------------------------------------------
- *  max_bin_read()  strict-bounds variant
- *  Window: 22 <= bin <= 14950, EXCLUDING notch 12281..12284
- *  Amplitude floor: bins with count <= 8 are ignored (noise).
- *  Reports the index of the highest amplitude bin in window.
- *  Output is post-offset (matches cnt_read / rng_cnt_read convention).
- *  Ignored: bins 0..21, 12281..12287 (notch), and 14951+.
- *  Lower bound is word-aligned via i>=11; upper bound and notch are
- *  enforced by an explicit per-half-word filter inside the loop.
- * ------------------------------------------------------------------- */
- /* Count floor for MAX / LAS: optional hex argument (argv[1]),
- * HIST_SCAN_MIN_CNT_DEF when the command is typed without one. */
-unsigned int scan_min_cnt_arg(void)
-{
-	if (debug_st.argc > 1) return (unsigned int)str32hex(debug_st.argv[1]);
-	return HIST_SCAN_MIN_CNT_DEF;
-}
-
-void max_bin_read(unsigned int min_cnt)
-{
-    unsigned int   offset_adc, offset_cnt;
-    unsigned int   j;
-    unsigned int   i;
-    unsigned int   data, data_a, data_b;
-    unsigned int   bin_b, bin_a;
-    unsigned int   max_cnt;
-    unsigned int   max_idx ;
-    unsigned char  out_str[MAX_DBGSTR];
-
-    /* --- 1. Offset calibration ------------------------------------ */
-//    offset_adc = bp_read(OFFSET_ADC_CS);
-//    offset_cnt = bp_read(OFFSET_CNT_CS);
-//   j          = (0xffu & offset_cnt); // COMMENTED 260813
-
-    /* --- 2. End-of-shot: drop RXM a58Dnd TXM rails ------------------- */
-    bp_write(PWR_SAVE_CS, 0x1); // CHANGED 260813
-	waiting(100);
-
-    /* --- 3. Linear scan, tracking running max --------------------- */
-    max_cnt = 0u;
-    max_idx = 0u;
-
-    /* Scan packed histogram words, excluding the even bin before the first bin. */
-    for (i = HIST_SCAN_FIRST_BIN / 2u; i <= HIST_SCAN_LAST_BIN / 2u; i++) {
-        data   = bp_read(0x2000u + i);
-        data_a = 0xffffu &  data;
-        data_b = 0xffffu & (data >> 16);
-
-        bin_b = i * 2u;
-        bin_a = i * 2u + 1u;
-		
-
-        if ((bin_b >= HIST_SCAN_FIRST_BIN) && data_b > min_cnt && data_b > max_cnt) {
-            max_cnt = data_b;
-			max_idx = bin_b; // ADD 260813
-			/*
-            if      (offset_adc == 0xa) max_idx = bin_b + j;
-            else if (offset_adc == 0xd) max_idx = (bin_b >= j) ? (bin_b - j) : 0u;
-            else                        max_idx = bin_b;
-			*/ // COMMENTED 260813
-        }
-        if ((bin_a <= HIST_SCAN_LAST_BIN) && data_a > min_cnt && data_a > max_cnt) {
-            max_cnt = data_a;
-			max_idx = bin_a; // ADD 260813
-			
-			/*
-            if      (offset_adc == 0xa) max_idx = bin_a + j;
-            else if (offset_adc == 0xd) max_idx = (bin_a >= j) ? (bin_a - j) : 0u;
-            else                        max_idx = bin_a;
-			*/  // COMMENTED 260813
-        }
-    }
-
-    
-
-    /* --- 4. Emit result ------------------------------------------- */
-    if (max_cnt == 0u)
-    {
-        rsPutnPort0("\n\rTD:0, TDC:0\n"); // CHANGED 260813
-    }
-    else
-    {
-    	sprintf(out_str, "\n\rTD:%u, TDC:%x\n", max_idx, max_cnt); // CHANGED 260813
-        rsPutnPort0(out_str);
-    }
-    // displayPROMPT(); // COMMENTED 260813
-	waiting(100);
-
-    /* --- 3.5 Power off RXM and TXM measurement is complete ------ */
-    //power_off_rxm_txm();
-}
-
 
 /* ---------------------------------------------------------------------
  *  power_off_rxm_txm()   [INTERNAL no dispatcher entry, no main.H decl]
@@ -1687,23 +1523,6 @@ void rcv_offset(void)
 		bp_write(OFFSET_CNT_CS, str2hex(debug_st.argv[2])) ; 
 	}
 	
-}
-
-void rcv_threshold(void)
-{
-	unsigned int	data;
-
-	DEBUG_CONTEXT *pDbg = (DEBUG_CONTEXT *)&debug_st;
-//    rsPutnPort0("\n\r threshold 2bit write !") ;
-
-	if (debug_st.argc > 2)
-	{
-		rsPutnPort0("\n\r Invalid argument... over 1 char") ;
-	} else
-	{
-		data = 0x1f & str32hex(debug_st.argv[1]) ;		
-		bp_write(RCV_TRSD_CS, data) ;
-	}
 }
 
 void reg_read(void)
