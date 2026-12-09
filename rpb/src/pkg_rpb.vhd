@@ -99,7 +99,6 @@ package pkg_rpb is
 --260427		txm_init_time_test_v : std_logic_vector(3 downto 0);
 		txm_stop_v			: std_logic; 
 		lpbk_sqc_reg_v	: std_logic_vector(31 downto 0) ;
-		slot_rx_trsd_reg_v    : std_logic_vector(15 downto 0);	
 		pls_80ms_test_done 	: std_logic; 
 		pls_80ms_test_mask 	: std_logic; 	
 		rxm_rampping_mask 	: std_logic; 	

@@ -1606,82 +1606,10 @@ begin
     ac_dpram_b_nios_address_buf <= transfer_read_addr when intv_5ms_dpram_trs='1' else
       dpram_wraddress_2p_clr_cnt(11 downto 0) when clr_2p_det='1' else X"000";
 
---no thrsh	ac_dpram_data_sh_d(63 downto 48) <= ac_dpram_qb_rd_data_64(63 downto 48) ;
---no thrsh	ac_dpram_data_sh_d(47 downto 32) <= ac_dpram_qb_rd_data_64(47 downto 32) ;
---no thrsh	ac_dpram_data_sh_d(31 downto 16) <= ac_dpram_qb_rd_data_64(31 downto 16) ;
---no thrsh	ac_dpram_data_sh_d(15 downto 0 ) <= ac_dpram_qb_rd_data_64(15 downto 0 ) ;
-	process(NIOSREG_GI.slot_rx_trsd_reg_v)
-	begin
-			if NIOSREG_GI.slot_rx_trsd_reg_v(4 downto 1) = "0000" then
-				ac_dpram_data_sh_d(63 downto 48) <= ac_dpram_qb_rd_data_64(63 downto 48) ;
-				ac_dpram_data_sh_d(47 downto 32) <= ac_dpram_qb_rd_data_64(47 downto 32) ;
-				ac_dpram_data_sh_d(31 downto 16) <= ac_dpram_qb_rd_data_64(31 downto 16) ;
-				ac_dpram_data_sh_d(15 downto 0 ) <= ac_dpram_qb_rd_data_64(15 downto 0 ) ;
-			elsif NIOSREG_GI.slot_rx_trsd_reg_v(4 downto 1) = "0010" then
-				if ac_dpram_qb_rd_data_64(63 downto 50) = "00000000000000" then
-					ac_dpram_data_sh_d(63 downto 48) <= ac_dpram_qb_rd_data_64(63 downto 50) & "00";
-				else
-					ac_dpram_data_sh_d(63 downto 48) <= ac_dpram_qb_rd_data_64(63 downto 48) ;
-				end if;
-				if ac_dpram_qb_rd_data_64(47 downto 34) = "00000000000000" then
-					ac_dpram_data_sh_d(47 downto 32) <= ac_dpram_qb_rd_data_64(47 downto 34) & "00";
-				else
-					ac_dpram_data_sh_d(47 downto 32) <= ac_dpram_qb_rd_data_64(47 downto 32) ;
-				end if;
-				if ac_dpram_qb_rd_data_64(31 downto 18) = "00000000000000" then
-					ac_dpram_data_sh_d(31 downto 16) <= ac_dpram_qb_rd_data_64(31 downto 18) & "00";
-				else
-					ac_dpram_data_sh_d(31 downto 16) <= ac_dpram_qb_rd_data_64(31 downto 16) ;
-				end if;
-				if ac_dpram_qb_rd_data_64(15 downto 2 ) = "00000000000000" then
-					ac_dpram_data_sh_d(15 downto 0 ) <= ac_dpram_qb_rd_data_64(15 downto 2 ) & "00";
-				else
-					ac_dpram_data_sh_d(15 downto 0 ) <= ac_dpram_qb_rd_data_64(15 downto 0 ) ;
-				end if;
-			elsif NIOSREG_GI.slot_rx_trsd_reg_v(4 downto 1) = "0100" then
-				if ac_dpram_qb_rd_data_64(63 downto 51) = "0000000000000" then
-					ac_dpram_data_sh_d(63 downto 48) <= ac_dpram_qb_rd_data_64(63 downto 51) & "000";
-				else
-					ac_dpram_data_sh_d(63 downto 48) <= ac_dpram_qb_rd_data_64(63 downto 48) ;
-				end if;
-				if ac_dpram_qb_rd_data_64(47 downto 35) = "0000000000000" then
-					ac_dpram_data_sh_d(47 downto 32) <= ac_dpram_qb_rd_data_64(47 downto 35) & "000";
-				else
-					ac_dpram_data_sh_d(47 downto 32) <= ac_dpram_qb_rd_data_64(47 downto 32) ;
-				end if;
-				if ac_dpram_qb_rd_data_64(31 downto 19) = "0000000000000" then
-					ac_dpram_data_sh_d(31 downto 16) <= ac_dpram_qb_rd_data_64(31 downto 19) & "000";
-				else
-					ac_dpram_data_sh_d(31 downto 16) <= ac_dpram_qb_rd_data_64(31 downto 16) ;
-				end if;
-				if ac_dpram_qb_rd_data_64(15 downto 3) = "0000000000000" then
-					ac_dpram_data_sh_d(15 downto 0 ) <= ac_dpram_qb_rd_data_64(15 downto 3 ) & "000";
-				else
-					ac_dpram_data_sh_d(15 downto 0 ) <= ac_dpram_qb_rd_data_64(15 downto 0 ) ;
-				end if;
-			elsif NIOSREG_GI.slot_rx_trsd_reg_v(4 downto 1) = "1000" then
-				if ac_dpram_qb_rd_data_64(63 downto 52) = "000000000000" then
-					ac_dpram_data_sh_d(63 downto 48) <= ac_dpram_qb_rd_data_64(63 downto 52) & "0000";
-				else
-					ac_dpram_data_sh_d(63 downto 48) <= ac_dpram_qb_rd_data_64(63 downto 48) ;
-				end if;
-				if ac_dpram_qb_rd_data_64(47 downto 36) = "000000000000" then
-					ac_dpram_data_sh_d(47 downto 32) <= ac_dpram_qb_rd_data_64(47 downto 36) & "0000";
-				else
-					ac_dpram_data_sh_d(47 downto 32) <= ac_dpram_qb_rd_data_64(47 downto 32) ;
-				end if;
-				if ac_dpram_qb_rd_data_64(31 downto 20) = "000000000000" then
-					ac_dpram_data_sh_d(31 downto 16) <= ac_dpram_qb_rd_data_64(31 downto 20) & "0000";
-				else
-					ac_dpram_data_sh_d(31 downto 16) <= ac_dpram_qb_rd_data_64(31 downto 16) ;
-				end if;
-				if ac_dpram_qb_rd_data_64(15 downto 4) = "000000000000" then
-					ac_dpram_data_sh_d(15 downto 0 ) <= ac_dpram_qb_rd_data_64(15 downto 4 ) & "0000";
-				else
-					ac_dpram_data_sh_d(15 downto 0 ) <= ac_dpram_qb_rd_data_64(15 downto 0 ) ;
-				end if;
-			end if;
-	end process;
+	-- 261209: per-bundle count clipping (TRSD register 0x020) removed.
+	-- Every bundle is added to the long RAM unmodified; noise filtering
+	-- runs in the Nios on the finished histogram.
+	ac_dpram_data_sh_d <= ac_dpram_qb_rd_data_64;
 ---------------------------------------------------------------------------------
 
 	BND_TEST_GO.rsv_sht_trg_in_det <= rsv_sht_trg_in_det;

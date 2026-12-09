@@ -142,7 +142,6 @@ architecture behave of niosreg_block is
   signal txm_uart_start_v : std_logic_vector(7 downto 0);
   signal lpbk_sqc_reg_v : std_logic_vector(31 downto 0);
   signal pls_80ms_test_done   : std_logic;	
-  signal slot_rx_trsd_reg_v  : std_logic_vector(15 downto 0);
   signal spi_sel_reg_v  : std_logic_vector(15 downto 0);
   signal offset_adc : std_logic_vector(3 downto 0);
   signal offset_cnt : std_logic_vector(7 downto 0);
@@ -204,7 +203,6 @@ begin
   NIOSREG_GO.rd_data_v      <=  rd_data_v ;  
   NIOSREG_GO.init_done_v    <=  init_done_v (7 downto 0) ;
   NIOSREG_GO.lpbk_sqc_reg_v   <=  lpbk_sqc_reg_v ;
-  NIOSREG_GO.slot_rx_trsd_reg_v <= slot_rx_trsd_reg_v;
 --260427  NIOSREG_GO.spi_sel_reg_v <= spi_sel_reg_v;
   
   NIOSREG_GO.hz_type_reg_v <= hz_type_reg_v;
@@ -463,7 +461,6 @@ begin
 	  
 	  lpbk_sqc_reg_v <= X"0c000000"; --"0000101000000000";
 	  pls_80ms_test_mask <= '1';
-	  slot_rx_trsd_reg_v <= X"0004"; 	  
 --260427	  spi_sel_reg_v <= X"A5A5"; 
 	  offset_adc <= X"a";
 	  offset_cnt <= X"00";
@@ -501,8 +498,6 @@ begin
 --						when X"01a"  =>  test_phase_reg_v <=  NIOSCPU_GI.wr_data_v(1 downto 0) ; -- 0~3a97
 						when X"01c"  =>  lpbk_sqc_reg_v  <=  NIOSCPU_GI.wr_data_v ;
 						
-						-- interval 5msec
-						when X"020"  =>  slot_rx_trsd_reg_v <=  NIOSCPU_GI.wr_data_v(15 downto 0) ;	
 						
 						when X"022"  =>  pls_80ms_test_mask         <=  NIOSCPU_GI.wr_data_v(0) ; -- 0 auto send, 1 stop
 --						when X"023"  =>  pls_80ms_test_done <=  NIOSCPU_GI.wr_data_v(0) ;				
@@ -666,7 +661,6 @@ when X"000"  =>  rd_data_v <=  TOPSIG_GI.com_date_v ;
 						when X"01c"  =>  rd_data_v <= lpbk_sqc_reg_v ;
 						when X"01e"  =>   rd_data_v <= X"0000000" & "000" & BND_TEST_GI.total_test_end; -- 261116
 					
-						when X"020"  =>  rd_data_v <= X"0000" & slot_rx_trsd_reg_v ;
 						when X"022"  =>  rd_data_v <= X"0000000" & "000" & pls_80ms_test_mask;
 						when X"023"  =>  rd_data_v <= X"0000000" & "000" & BND_TEST_GI.pls_80ms_test_time;							
 					
