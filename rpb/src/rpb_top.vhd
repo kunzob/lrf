@@ -183,7 +183,8 @@ architecture behave of rpb_top is
     NIOSCPU_GO  : out  NIOSCPU_form ;
     CLK_GI      : in  CLK_form ;
     NIOSREG_GI  : in  NIOSREG_form ;
-    TOPSIG_GI   : in  TOPSIG_form
+    TOPSIG_GI   : in  TOPSIG_form ;
+    RSTn_I      : in  std_logic := '1'   -- 261209 FPGA logic reset (bd_rst_n)
   );
   end component ;
 
@@ -352,7 +353,8 @@ begin
     NIOSCPU_GO    =>  nioscpu_gr  ,  --: out  NIOSCPU_form ;
     CLK_GI        =>  clk_gr      ,  --: in  CLK_form ;
     NIOSREG_GI    =>  niosreg_gr  ,  --: in  NIOSREG_form ;
-    TOPSIG_GI     =>  topsig_gr      --: in  TOPSIG_form
+    TOPSIG_GI     =>  topsig_gr   ,  --: in  TOPSIG_form
+    RSTn_I        =>  bd_rst_n       -- 261209 Nios starts only after the 1.5 s logic reset
   );
   
   i2c_block_rstn <= bd_rst_n and niosreg_gr.pwr_fpga_save; 
@@ -646,9 +648,7 @@ begin
   );
 -----------------------------------------------------
 
--- 261209 LT3482 SHDN (U16 pin 12) under firmware control (reg 0x037 bit 0,
--- reset '0'). Still forced low in reset and in Standby (pwr_fpga_save = 0).
-  F_LT3482_SHDN    <= niosreg_gr.apd_shdn_reg_v and spi_block_rstn and niosreg_gr.bp_rst_n ; -- AG19
+  F_LT3482_SHDN    <= spi_block_rstn and niosreg_gr.bp_rst_n ; -- AG19
 -----------------------------------------------------
   F_S5_AD5683_CS    <= ad_spi_if_gr.spi_if_csn; -- AC22  
   ad_spi_block_a : ad_spi_block

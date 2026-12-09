@@ -13,7 +13,7 @@ int main()
 
 	
 	rsPutcPort0('>');	// 261209: '>' at boot (project spec; manual 6.2 has '<')
-	apd_bias_startup();	// 261209: 25 C APD bias on, then startup IBIT with TXM/RXM
+	apd_bias_startup();	// 261209: TXM/RXM on, 25 C APD code, IBIT + PBIT, TXM/RXM off
 
 	while (1)
 	{			

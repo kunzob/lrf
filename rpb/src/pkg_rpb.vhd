@@ -89,7 +89,6 @@ package pkg_rpb is
 		pwr_ru_5v_v   		: std_logic;		
 		pwr_ru_3_3v_v   	: std_logic;		
 		pwr_fpga_save   	: std_logic;	
-		apd_shdn_reg_v   	: std_logic;		-- 261209 LT3482 SHDN (U16 pin 12), '1' = APD bias on
 		
 --		iadc_reg_v      	: std_logic;	
 		pdown_reg_v     	: std_logic;	

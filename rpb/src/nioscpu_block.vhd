@@ -13,7 +13,8 @@ port(
 	NIOSCPU_GO	: out	NIOSCPU_form ;
 	CLK_GI		: in	CLK_form ;
 	NIOSREG_GI	: in	NIOSREG_form ;
-	TOPSIG_GI	: in	TOPSIG_form  
+	TOPSIG_GI	: in	TOPSIG_form ;
+	RSTn_I		: in	std_logic := '1'	-- 261209 FPGA logic reset (bd_rst_n)
 );
 end nioscpu_block ;
 
@@ -66,7 +67,7 @@ begin
 			NP_0_avalon_slave1_write_n      => wr_n,     
 			NP_0_reset_sink1_reset_n        => rstn_o,       
 			clk_0                           => CLK_GI.main,         
-			reset_n                         => NIOSREG_GI.bp_rst_n,            
+			reset_n                         => NIOSREG_GI.bp_rst_n and RSTn_I,  -- 261209 also held in reset until bd_rst_n = 1 (1.5 s)
 			rxd_to_the_uart_0               => TOPSIG_GI.debug_rxd,          
 			txd_from_the_uart_0             => debug_txd,             
 			rxd_to_the_uart_1               => TOPSIG_GI.debug2_rxd,          

@@ -98,7 +98,6 @@
 #define TXM_INIT_CNT_CS 	0x35 
 
 #define AD_SPI_CMD_REG_CS	0x36  
-#define APD_SHDN_CS			0x37 // 261209 LT3482 SHDN (U16 pin 12): bit0 1 = APD bias on, reset 0
 #define SPI_CMD_REG_CS		0x38  
 #define SPI_RD_BUF_CS		0x39  
 #define TSPI_CMD_REG_CS		0x3a  
@@ -156,7 +155,7 @@ alt_u32 str32hex(alt_u8 *s);
 
 // main.c
 void waiting(alt_u16 cnt);
-void apd_bias_startup(void);   // 261209 debug.c: boot APD bias + startup IBIT
+void apd_bias_startup(void);   // 261209 debug.c: boot TXM/RXM on, 25 C APD code, IBIT/PBIT, off
 void init_VALUE(void);
 void init_TIMER(void);
 void init_UART0(void);

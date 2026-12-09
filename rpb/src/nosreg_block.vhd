@@ -115,7 +115,6 @@ architecture behave of niosreg_block is
   signal spi_start_reg_v           : std_logic;	
   signal tspi_start_reg_v           : std_logic;	
   signal ad_spi_start_reg_v           : std_logic;	
-  signal apd_shdn_reg_v               : std_logic;  -- 261209 LT3482 SHDN
   signal spi_if_reg_v        : std_logic_vector(31 downto 0);
   signal t_spi_if_reg_v        : std_logic_vector(31 downto 0);
   signal ad_spi_if_reg_v        : std_logic_vector(31 downto 0);
@@ -216,7 +215,6 @@ begin
   NIOSREG_GO.pwr_ru_5v_v  <= pwr_save_reg_v(8);
   NIOSREG_GO.pwr_ru_3_3v_v  <= pwr_save_reg_v(4);
   NIOSREG_GO.pwr_fpga_save  <= pwr_save_reg_v(0);
-  NIOSREG_GO.apd_shdn_reg_v <= apd_shdn_reg_v;   -- 261209
   NIOSREG_GO.spi_start_reg_v <= spi_start_reg_v;
   NIOSREG_GO.tspi_start_reg_v <= tspi_start_reg_v;
   NIOSREG_GO.ad_spi_start_reg_v <= ad_spi_start_reg_v;
@@ -445,7 +443,6 @@ begin
 	  hz_type_reg_v        <=  X"a1" ;	
 	  txm_continus_v    <= '0';
 	  pwr_save_reg_v <=  X"00000001"; --(others => '0') ;
-	  apd_shdn_reg_v <= '0';                       -- 261209 APD bias off after reset
 	  ad_spi_if_reg_v <=  (others => '0') ;
 	  spi_if_reg_v <=  (others => '0') ;
 	  t_spi_if_reg_v <=  (others => '0') ;
@@ -517,7 +514,6 @@ begin
 											
 --260427				when X"015"  =>  spi_sel_reg_v <=  NIOSCPU_GI.wr_data_v(15 downto 0) ;						
 						when X"036"  =>  ad_spi_if_reg_v <=  NIOSCPU_GI.wr_data_v ; 
-						when X"037"  =>  apd_shdn_reg_v  <=  NIOSCPU_GI.wr_data_v(0) ;  -- 261209 LT3482 SHDN
 						
 						when X"038"  =>  spi_if_reg_v <=  NIOSCPU_GI.wr_data_v ; 
 --						when X"039"  =>  rd_data_v <=  SPI_IF_GI.spi_if_bk_reg_v ;						
@@ -680,7 +676,6 @@ when X"000"  =>  rd_data_v <=  TOPSIG_GI.com_date_v ;
 --						when X"038"  =>  spi_if_reg_v <=  NIOSCPU_GI.wr_data_v ; 
 						when X"039"  =>  rd_data_v <=  SPI_IF_GI.spi_if_bk_reg_v ;
 --						when X"03a"  =>  t_spi_if_reg_v <=  NIOSCPU_GI.wr_data_v ; 						
-						when X"037"  =>  rd_data_v <=  X"0000000" & "000" & apd_shdn_reg_v ;  -- 261209
 						when X"03b"  =>  rd_data_v <=  T_SPI_IF_GI.spi_if_bk_reg_v ;
 						when X"03c"  =>  rd_data_v <=  X"0000000" & "000" & TOPSIG_GI.ipm_adc ;
 						when X"03d"  =>  rd_data_v <=  rxm_rampping_mask_reg_v ;

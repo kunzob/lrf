@@ -6,13 +6,6 @@ static void pulse_delay(void);
 static void lrf_host_command(void);
 static int accumulate(void);
 static int parse_hex_word(const unsigned char *text, unsigned int max_digits, unsigned int *value);
-
-/* 261209 LT3482 SHDN (U16 pin 12), register 0x037 bit 0. 1 = APD bias on.
- * The FPGA also forces it low in reset and in Standby (pwr_fpga_save = 0). */
-static void apd_shdn(unsigned int on)
-{
-    bp_write(APD_SHDN_CS, on ? 1u : 0u);
-}
 void clear_U0struct(void)
 {
 	memset(&debug_st, 0x00, sizeof(debug_st));
@@ -121,7 +114,6 @@ static int opmode_gate(unsigned char *cmd)
 static void opm_set_standby(void)
 {
     if (opm != OPM_STANDBY) {
-        apd_shdn(0u);                      /* 261209: APD bias off in Standby */
         bp_write(PWR_SAVE_CS, 0x0u);       /* rails off + pwr_fpga_save = 0 */
         opm = OPM_STANDBY;
     }
@@ -140,7 +132,6 @@ static void opm_set_off(void)
 {
     waiting(1000);                         /* let the reply leave the UART */
     opm = OPM_OFF;
-    apd_shdn(0u);                          /* 261209: APD bias off before Off */
     bp_write(PWR_SAVE_CS, 0x1u);           /* TXM/RXM off first */
     bp_write(SW_ST_DOWN_CS, 0x0u);         /* F_SW_SHUTDOWN low -> MCU cuts power */
 }
@@ -689,7 +680,7 @@ typedef struct {
     unsigned int code_ref;
     alt_32 k_x1000;
 } apd_cal_t;
-static const apd_cal_t APD_CAL = { 0x5F78u, 5308L };
+static const apd_cal_t APD_CAL = { 0x5F78u, 6881L };   /* 261209 Phlux: 60.32 V @25 C, 17.5 mV/C (was 5308 = 13.5 mV/C) */
 
 /* 261209 AD5683 write (DAC + input register). VDD on DVDD_5V0 and VLOGIC on
  * +3V3_F are always on, so the code is kept while TXM/RXM are off, and the
@@ -840,27 +831,18 @@ void lasing_start(void)
     alt_32 temperature;
     unsigned int code;
 
-    int ok;
-
-    /* 261209 LAS group: TXM/RXM on, 2.5 ms, BME280, compensated code,
-     * SHDN = 1, >= 5 ms, lase; at the end TXM/RXM off and SHDN = 0.
-     * The DAC keeps the compensated code afterwards. */
-    if (!prepare_single_shot()) {          /* TXM ERR: rails already off */
-        apd_shdn(0u);
-        return;
-    }
+    /* 261209 LAS: TXM/RXM on, 2.5 ms, BME280, compensated code, >= 5 ms,
+     * lase, TXM/RXM off. The DAC keeps the compensated code afterwards.
+     * LT3482 SHDN is not touched (FPGA logic, as in 8963610). */
+    if (!prepare_single_shot()) return;    /* TXM ERR: rails already off */
     if (!bme280_read_centiC(&temperature) || !apd_dac_code(temperature, &code)) {
         bp_write(PWR_SAVE_CS, 1u);
-        apd_shdn(0u);
         rsPutnPort0("\n\rTEMP ERR\n");
         return;
     }
     apd_dac_write(code);
-    apd_shdn(1u);
     usleep(APD_BIAS_SETTLE_US);
-    ok = accumulate();                     /* on error: rails off + Accum ERR */
-    apd_shdn(0u);
-    if (ok) max_bin_read(HIST_SCAN_MIN_CNT_DEF);   /* switches TXM/RXM off */
+    if (accumulate()) max_bin_read(HIST_SCAN_MIN_CNT_DEF);   /* switches TXM/RXM off */
 }
 
 void dac_trg(void)
@@ -1252,7 +1234,7 @@ static int bit_execute(unsigned int which, bit_result *r)
     bp_write(PWR_SAVE_CS, 0x1111u);
     waiting(5000);
     usleep(2500);                          /* 261209: 2.5 ms after TXM/RXM on */
-    /* 261209: APD DAC and SHDN are left as they are (set at boot / by LAS). */
+    /* 261209: APD DAC left as it is (set at boot / by LAS). */
     bit_run(which, r);
     bp_write(PWR_SAVE_CS, 1u);
     return 1;
@@ -1388,27 +1370,40 @@ static void pulse_delay(void)
     rsPutnPort0(line);
 }
 
-/* 261209 Power-on sequence, called by main() right after the ready prompt:
- * 1. TXM/RXM still off: SHDN = 1, write the 25 C code, wait >= 5 ms.
- * 2. TXM/RXM on, wait 2.5 ms, run IBIT (bit_execute).
- * 3. TXM/RXM off. SHDN stays 1 and the DAC keeps the 25 C code.
- * The IBIT result is printed as by the IBIT command (RAM:n, IBIT:xx, or
- * BIT PWR ERR). */
+/* 261209 Power-on sequence, called by main() right after '>'. The Nios is
+ * held in reset until the FPGA logic reset (bd_rst_n, 1.5 s) has ended, so
+ * every register write here takes effect.
+ * 1. TXM/RXM on, wait 2.5 ms.
+ * 2. Write the 25 C APD code.
+ * 3. Run IBIT and PBIT; print RAM:n and IBIT:xx (PBIT not printed).
+ * 4. TXM/RXM off. The DAC keeps the 25 C code. SHDN is FPGA logic. */
 void apd_bias_startup(void)
 {
-    apd_shdn(1u);
+    bit_result r, rp;
+    unsigned char line[48];
+
+    if (bp_read(PWR_SAVE_CS) != 1u) {      /* unexpected power state */
+        rsPutnPort0((alt_u8 *)"\n\rBIT PWR ERR\n");
+        return;
+    }
+    bp_write(PWR_SAVE_CS, 0x1111u);
+    usleep(2500);
     apd_dac_write(APD_CAL.code_ref);
-    usleep(APD_BIAS_SETTLE_US);
-    bit_command(1u);                       /* powers on, 2.5 ms, tests, powers off, prints */
+    bit_run(1u, &r);                       /* IBIT */
+    bit_run(2u, &rp);                      /* PBIT, result not printed */
+    bp_write(PWR_SAVE_CS, 1u);
+    sprintf((char *)line, "\n\rRAM:%u\n", bit_ram_tested_bytes);
+    rsPutnPort0(line);
+    sprintf((char *)line, "\n\rIBIT:%02X\n", r.ibit);
+    rsPutnPort0(line);
 }
 
 void initialize_TXM_RXM(void)
 {
     unsigned char text[32];
     if (!prepare_single_shot()) return;
-    /* 261209: INIT sets the 25 C bias and turns the LT3482 on. */
+    /* 261209: INIT writes the 25 C code (SHDN is FPGA logic). */
     apd_dac_write(APD_CAL.code_ref);
-    apd_shdn(1u);
     usleep(APD_BIAS_SETTLE_US);
     sprintf((char *)text, "\n\rDAC:%04X, TXM: 1hz Single,\n", APD_CAL.code_ref);
     rsPutnPort0(text);
@@ -1958,7 +1953,6 @@ void txm_init(void)
 
 void sw_shutdown(void)
 {	
-	apd_shdn(0u);	/* 261209: APD bias off before Off */
 	bp_write(SW_ST_DOWN_CS, 0x0) ; 	
 	waiting(1000);	
 }
