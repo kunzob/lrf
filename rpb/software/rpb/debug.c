@@ -4,8 +4,16 @@ static int prepare_single_shot(void);
 static void bit_command(unsigned int which);
 static void pulse_delay(void);
 static void lrf_host_command(void);
+static void startup_ibit_print(void);
 static int accumulate(void);
 static int parse_hex_word(const unsigned char *text, unsigned int max_digits, unsigned int *value);
+
+/* 261209 LT3482 SHDN (U16 pin 12), register 0x037 bit 0. 1 = APD bias on.
+ * The FPGA also forces it low in reset and in Standby (pwr_fpga_save = 0). */
+static void apd_shdn(unsigned int on)
+{
+    bp_write(APD_SHDN_CS, on ? 1u : 0u);
+}
 void clear_U0struct(void)
 {
 	memset(&debug_st, 0x00, sizeof(debug_st));
@@ -114,6 +122,7 @@ static int opmode_gate(unsigned char *cmd)
 static void opm_set_standby(void)
 {
     if (opm != OPM_STANDBY) {
+        apd_shdn(0u);                      /* 261209: APD bias off in Standby */
         bp_write(PWR_SAVE_CS, 0x0u);       /* rails off + pwr_fpga_save = 0 */
         opm = OPM_STANDBY;
     }
@@ -132,6 +141,7 @@ static void opm_set_off(void)
 {
     waiting(1000);                         /* let the reply leave the UART */
     opm = OPM_OFF;
+    apd_shdn(0u);                          /* 261209: APD bias off before Off */
     bp_write(PWR_SAVE_CS, 0x1u);           /* TXM/RXM off first */
     bp_write(SW_ST_DOWN_CS, 0x0u);         /* F_SW_SHUTDOWN low -> MCU cuts power */
 }
@@ -270,6 +280,7 @@ void debug_HANDLER(void)
 			else if (str_cmp(debug_st.argv[0], "VDT") == 0) volt_detect() ; 		
 			else if (str_cmp(debug_st.argv[0], "VSN") == 0) bd_version() ; 	
 			else if (str_cmp(debug_st.argv[0], "IBIT") == 0) bit_command(1u);
+			else if (str_cmp(debug_st.argv[0], "SIBIT") == 0) startup_ibit_print();	// 261209 startup IBIT result
 			else if (str_cmp(debug_st.argv[0], "PBIT") == 0) bit_command(2u);
 			else if (str_cmp(debug_st.argv[0], "PDL") == 0) pulse_delay();
 		}
@@ -682,6 +693,18 @@ typedef struct {
 } apd_cal_t;
 static const apd_cal_t APD_CAL = { 0x5F78u, 5308L };
 
+/* 261209 AD5683 write (DAC + input register). VDD on DVDD_5V0 and VLOGIC on
+ * +3V3_F are always on, so the code is kept while TXM/RXM are off, and the
+ * FPGA passes this frame even when the RXM 3.3 V is off. A frame takes
+ * about 1 us; 10 us covers it. LT3482 CTRL has a 1 ms RC (R84/C84): wait
+ * >= 5 ms (APD_BIAS_SETTLE_US) after a change before lasing. */
+#define APD_BIAS_SETTLE_US 5000u
+static void apd_dac_write(unsigned int code)
+{
+    bp_write(AD_SPI_CMD_REG_CS, AD5683_CMD_WRITE_UPDATE | ((code & 0xFFFFu) << 4));
+    usleep(10);
+}
+
 static unsigned int bme280_read_byte(unsigned int reg)
 {
     bp_write(TSPI_CMD_REG_CS, ((reg | 0x80u) << 8));
@@ -819,15 +842,27 @@ void lasing_start(void)
     alt_32 temperature;
     unsigned int code;
 
-    if (!prepare_single_shot()) return;
+    int ok;
+
+    /* 261209 LAS group: TXM/RXM on, 2.5 ms, BME280, compensated code,
+     * SHDN = 1, >= 5 ms, lase; at the end TXM/RXM off and SHDN = 0.
+     * The DAC keeps the compensated code afterwards. */
+    if (!prepare_single_shot()) {          /* TXM ERR: rails already off */
+        apd_shdn(0u);
+        return;
+    }
     if (!bme280_read_centiC(&temperature) || !apd_dac_code(temperature, &code)) {
         bp_write(PWR_SAVE_CS, 1u);
+        apd_shdn(0u);
         rsPutnPort0("\n\rTEMP ERR\n");
         return;
     }
-    bp_write(AD_SPI_CMD_REG_CS, AD5683_CMD_WRITE_UPDATE | (code << 4));
-    usleep(5000);
-    if (accumulate()) max_bin_read(HIST_SCAN_MIN_CNT_DEF);
+    apd_dac_write(code);
+    apd_shdn(1u);
+    usleep(APD_BIAS_SETTLE_US);
+    ok = accumulate();                     /* on error: rails off + Accum ERR */
+    apd_shdn(0u);
+    if (ok) max_bin_read(HIST_SCAN_MIN_CNT_DEF);   /* switches TXM/RXM off */
 }
 
 void dac_trg(void)
@@ -997,10 +1032,8 @@ static int prepare_single_shot(void)
         bp_write(TXM_UART_ST_CS, 0u);
     bp_write(PWR_SAVE_CS, 0x1111u);
     waiting(5000);
-    usleep(2500); /* 261208: FPGA holds SCLK/MOSI low for 2 ms after RXM 3.3 V on */
-    bp_write(AD_SPI_CMD_REG_CS, AD5683_CMD_WRITE_UPDATE | (APD_CAL.code_ref << 4));
-    
-    usleep(5000);
+    usleep(2500); /* 261208: BME280 SPI blocked for 2 ms after RXM 3.3 V on */
+    /* 261209: no APD DAC write here; the caller sets the bias. */
     waiting(1000);
 
     for (i = 0; i < 1023u; ++i)
@@ -1220,8 +1253,8 @@ static int bit_execute(unsigned int which, bit_result *r)
     if (power != 1u) return 0;             /* unknown partial state: do not touch */
     bp_write(PWR_SAVE_CS, 0x1111u);
     waiting(5000);
-    bp_write(AD_SPI_CMD_REG_CS, AD5683_CMD_WRITE_UPDATE | (APD_CAL.code_ref << 4));
-    usleep(5000);
+    usleep(2500);                          /* 261209: 2.5 ms after TXM/RXM on */
+    /* 261209: APD DAC and SHDN are left as they are (set at boot / by LAS). */
     bit_run(which, r);
     bp_write(PWR_SAVE_CS, 1u);
     return 1;
@@ -1316,7 +1349,7 @@ static unsigned int pdl_read(char *delay)
         bp_write(PWR_SAVE_CS, 0x1111u);
         powered_here = 1u;
         waiting(5000);
-        bp_write(AD_SPI_CMD_REG_CS, AD5683_CMD_WRITE_UPDATE | (APD_CAL.code_ref << 4));
+        /* 261209: APD DAC left as it is (no bias change for PDL). */
         start = (alt_u32)usec_timer_snap();
         while (bp_read(TXM_UART_ST_CS) != 0x79u) {
             if ((alt_u32)(start - (alt_u32)usec_timer_snap()) >= PDL_READY_TIMEOUT_TICKS) { err = 2u; break; }
@@ -1357,10 +1390,42 @@ static void pulse_delay(void)
     rsPutnPort0(line);
 }
 
+/* 261209 Power-on sequence, called by main() right after the ready prompt:
+ * 1. TXM/RXM still off: write the 25 C code, SHDN = 1, wait >= 5 ms.
+ * 2. TXM/RXM on, wait 2.5 ms, run IBIT (bit_execute).
+ * 3. TXM/RXM off. SHDN stays 1 and the DAC keeps the 25 C code.
+ * No output (the host only expects the prompt); the result is kept and
+ * printed by the console command SIBIT. */
+static bit_result startup_ibit;
+static int startup_ibit_done;
+
+void apd_bias_startup(void)
+{
+    apd_dac_write(APD_CAL.code_ref);
+    apd_shdn(1u);
+    usleep(APD_BIAS_SETTLE_US);
+    startup_ibit_done = bit_execute(1u, &startup_ibit);   /* powers on, tests, powers off */
+}
+
+static void startup_ibit_print(void)
+{
+    unsigned char line[48];
+    if (!startup_ibit_done) {
+        rsPutnPort0((alt_u8 *)"\n\rSIBIT:NONE\n");
+        return;
+    }
+    sprintf((char *)line, "\n\rSIBIT:%02X\n", startup_ibit.ibit);
+    rsPutnPort0(line);
+}
+
 void initialize_TXM_RXM(void)
 {
     unsigned char text[32];
     if (!prepare_single_shot()) return;
+    /* 261209: INIT sets the 25 C bias and turns the LT3482 on. */
+    apd_dac_write(APD_CAL.code_ref);
+    apd_shdn(1u);
+    usleep(APD_BIAS_SETTLE_US);
     sprintf((char *)text, "\n\rDAC:%04X, TXM: 1hz Single,\n", APD_CAL.code_ref);
     rsPutnPort0(text);
 }
@@ -1909,6 +1974,7 @@ void txm_init(void)
 
 void sw_shutdown(void)
 {	
+	apd_shdn(0u);	/* 261209: APD bias off before Off */
 	bp_write(SW_ST_DOWN_CS, 0x0) ; 	
 	waiting(1000);	
 }

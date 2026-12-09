@@ -13,6 +13,7 @@ int main()
 
 	
 	rsPutcPort0('<');	// manual 6.2: '<' only, signals Normal mode / ready
+	apd_bias_startup();	// 261209: 25 C APD bias on, then startup IBIT with TXM/RXM
 
 	while (1)
 	{			
