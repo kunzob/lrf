@@ -1391,7 +1391,7 @@ static void pulse_delay(void)
 }
 
 /* 261209 Power-on sequence, called by main() right after the ready prompt:
- * 1. TXM/RXM still off: write the 25 C code, SHDN = 1, wait >= 5 ms.
+ * 1. TXM/RXM still off: SHDN = 1, write the 25 C code, wait >= 5 ms.
  * 2. TXM/RXM on, wait 2.5 ms, run IBIT (bit_execute).
  * 3. TXM/RXM off. SHDN stays 1 and the DAC keeps the 25 C code.
  * No output (the host only expects the prompt); the result is kept and
@@ -1401,8 +1401,8 @@ static int startup_ibit_done;
 
 void apd_bias_startup(void)
 {
-    apd_dac_write(APD_CAL.code_ref);
     apd_shdn(1u);
+    apd_dac_write(APD_CAL.code_ref);
     usleep(APD_BIAS_SETTLE_US);
     startup_ibit_done = bit_execute(1u, &startup_ibit);   /* powers on, tests, powers off */
 }
