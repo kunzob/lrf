@@ -4,7 +4,6 @@ static int prepare_single_shot(void);
 static void bit_command(unsigned int which);
 static void pulse_delay(void);
 static void lrf_host_command(void);
-static void startup_ibit_print(void);
 static int accumulate(void);
 static int parse_hex_word(const unsigned char *text, unsigned int max_digits, unsigned int *value);
 
@@ -280,7 +279,6 @@ void debug_HANDLER(void)
 			else if (str_cmp(debug_st.argv[0], "VDT") == 0) volt_detect() ; 		
 			else if (str_cmp(debug_st.argv[0], "VSN") == 0) bd_version() ; 	
 			else if (str_cmp(debug_st.argv[0], "IBIT") == 0) bit_command(1u);
-			else if (str_cmp(debug_st.argv[0], "SIBIT") == 0) startup_ibit_print();	// 261209 startup IBIT result
 			else if (str_cmp(debug_st.argv[0], "PBIT") == 0) bit_command(2u);
 			else if (str_cmp(debug_st.argv[0], "PDL") == 0) pulse_delay();
 		}
@@ -1394,28 +1392,14 @@ static void pulse_delay(void)
  * 1. TXM/RXM still off: SHDN = 1, write the 25 C code, wait >= 5 ms.
  * 2. TXM/RXM on, wait 2.5 ms, run IBIT (bit_execute).
  * 3. TXM/RXM off. SHDN stays 1 and the DAC keeps the 25 C code.
- * No output (the host only expects the prompt); the result is kept and
- * printed by the console command SIBIT. */
-static bit_result startup_ibit;
-static int startup_ibit_done;
-
+ * The IBIT result is printed as by the IBIT command (RAM:n, IBIT:xx, or
+ * BIT PWR ERR). */
 void apd_bias_startup(void)
 {
     apd_shdn(1u);
     apd_dac_write(APD_CAL.code_ref);
     usleep(APD_BIAS_SETTLE_US);
-    startup_ibit_done = bit_execute(1u, &startup_ibit);   /* powers on, tests, powers off */
-}
-
-static void startup_ibit_print(void)
-{
-    unsigned char line[48];
-    if (!startup_ibit_done) {
-        rsPutnPort0((alt_u8 *)"\n\rSIBIT:NONE\n");
-        return;
-    }
-    sprintf((char *)line, "\n\rSIBIT:%02X\n", startup_ibit.ibit);
-    rsPutnPort0(line);
+    bit_command(1u);                       /* powers on, 2.5 ms, tests, powers off, prints */
 }
 
 void initialize_TXM_RXM(void)
