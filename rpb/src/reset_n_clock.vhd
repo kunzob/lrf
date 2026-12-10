@@ -12,8 +12,8 @@ port(
 	RSTn_I		: in	std_logic ;
 	CLK_50M_I	: in	std_logic ;
 	CLOCKS_O	: out	CLK_Form ;
-	RSTn_O		: out	std_logic ; -- 1.5 msec '0'
-	RSTn_long_O	: out	std_logic   -- 2.5 msec '0'
+	RSTn_O		: out	std_logic ; -- 261210 ~2 ms '0' (was 1.5 s)
+	RSTn_long_O	: out	std_logic   -- 261210 ~21 ms '0' (was 2.5 s)
 );
 end Reset_n_clock ;
 
@@ -48,14 +48,14 @@ begin
 			rst_n		<=	'0';
 			RSTn_long_O	<=	'0';
 		elsif rising_edge(clk_ms) then
-			if reset_cnt = 1499 then
+			if reset_cnt = 1 then -- 261210 boot speed-up (was 1499 = 1.5 s)
 				rst_n		<=	'1';
 			else
 				rst_n		<=	'0';
 				reset_cnt	<=	reset_cnt + 1;
 			end if;
 			
-			if reset_long_cnt = 2499 then
+			if reset_long_cnt = 20 then -- 261210 boot speed-up (was 2499 = 2.5 s)
 				RSTn_long_O		<=	'1';
 			else
 				RSTn_long_O		<=	'0';

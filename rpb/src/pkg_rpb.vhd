@@ -115,6 +115,8 @@ package pkg_rpb is
 		RS422_232_FULLN : std_logic;
 		dac_iq_sel	: std_logic ; -- imsi
 		dac_iq_data	: std_logic_vector(31 downto 0) ; -- imsi
+		nios_init_uart_bf	: std_logic ; -- 261210 boot timing LED
+		nios_init_uart_af	: std_logic ; -- 261210 boot timing LED
 		
 	end record;
 

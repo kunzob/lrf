@@ -4,8 +4,10 @@ int main()
 {
 	
 	init_TIMER();
+	bp_write(NIOS_UART_INIT_BF, 0x1); // 261210 boot timing LED D8
 	init_UART0();
 	init_UART1();
+	bp_write(NIOS_UART_INIT_AF, 0x1); // 261210 boot timing LED D6
 	all_interrupt_register();
 	
 	set_timer_running();

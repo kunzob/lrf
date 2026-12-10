@@ -119,6 +119,9 @@
 #define RXM_CLK_SEL_CS		0x070 // 
 #define RXM_NIOS_TRG		0x071 // 
 
+#define NIOS_UART_INIT_AF	0x07A // 261210 boot timing LED D6 (after UART init)
+#define NIOS_UART_INIT_BF	0x07B // 261210 boot timing LED D8 (before UART init)
+
 #define BD_RESET_CS	0xDEAD // board reset
 
 #define HIST_SCAN_MIN_CNT_DEF 0xAu

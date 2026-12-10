@@ -7,7 +7,7 @@ use work.pkg_rpb.all;
         
 entity rpb_top is                 
 generic( 
-  COMPILE_DATE  : std_logic_vector(31 downto 0) := X"20260929" ;   
+  COMPILE_DATE  : std_logic_vector(31 downto 0) := X"20261210" ;   
   FPGA_VERSION  : std_logic_vector(11 downto 0) := X"001" ;  
   UNIT_ID_DEF   : std_logic_vector(7 downto 0) := X"01"   -- Unit Definition 1
 ); 
@@ -321,19 +321,37 @@ architecture behave of rpb_top is
   signal txm_ready   : std_logic ;
   
 --260427  signal txm_init_cnt : std_logic_vector(31 downto 0) ;  
+
+-- 261210 boot speed-up: internal power-on reset (16 x 50 MHz clocks)
+-- replaces BD_RESETn_PI (AG23)
+  signal pwr_rst_n   : std_logic := '0';
+  signal pwr_rst_cnt : integer range 0 to 15 := 0;
    
 begin
+
+  process(OSC_CLK_50M_PI)
+  begin
+    if rising_edge(OSC_CLK_50M_PI) then
+      if pwr_rst_cnt = 15 then
+        pwr_rst_n   <= '1';
+      else
+        pwr_rst_n   <= '0';
+        pwr_rst_cnt <= pwr_rst_cnt + 1;
+      end if;
+    end if;
+  end process;
   
-  F_RESETN              <=  BD_RESETn_PI and niosreg_gr.txm_rst_reg_v; -- : out 
+  F_RESETN              <=  pwr_rst_n and niosreg_gr.txm_rst_reg_v; -- : out -- 261210 was BD_RESETn_PI
   F_LASING_LOCK         <=  niosreg_gr.l_lock_reg_v; -- F_READY ; -- : out 
 		
-  F_SWDIO               <= '1' when BD_RESETn_PI  = '0' else '1' ; 
+  F_SWDIO               <= '1' when pwr_rst_n = '0' else '1' ; -- 261210 was BD_RESETn_PI
   F_SWDCLK              <= '1' ; -- imsi F_TPS2115_STAT and F_S1_P_DOWN and F_READY and F_ALARM ; --: out  
   F_SW_SHUTDOWN   <= niosreg_gr.sw_shutdown ; -- default '1' active '0' -- 0508 add
   
-  USER_LED_HPS(0) <= '1'; -- not bnd_test_gr.rsv_sht_trg_in_det ; --not niosreg_gr.test_slot_ing_reg_v; --'1' ; -- not(SND_STOP_NE_ADC_MP572_PO_det); 
-  USER_LED_HPS(3) <= '1'; --not bnd_test_gr.snd_stop_ne_adc_mp572_det ; 
-  USER_LED_HPS(1) <= not F_ADC_MP572_LE_PI; -- --'1'; --'0' ; --BD_RESETn_PI; 
+-- 261210 boot timing LEDs: D5 = FPGA logic reset released, D8 = Nios before UART init, D6 = Nios after UART init
+  USER_LED_HPS(0) <= bd_rst_n; -- 261210 was '1'
+  USER_LED_HPS(3) <= not niosreg_gr.nios_init_uart_bf; -- 261210 was '1'
+  USER_LED_HPS(1) <= not niosreg_gr.nios_init_uart_af; -- 261210 was not F_ADC_MP572_LE_PI
   USER_LED_HPS(2) <= not niosreg_gr.rxm_nios_trg; -- not txm_ready; --niosreg_gr.test_slot_ing_reg_v; --'1' ; 
 
   txm_ready <= F_READY and niosreg_gr.pwr_txm_5v_v ;
@@ -342,7 +360,7 @@ begin
 
   Reset_n_clock_a : Reset_n_clock
   port map(
-    RSTn_I      =>  BD_RESETn_PI   ,  --: in  std_logic ;
+    RSTn_I      =>  pwr_rst_n      ,  --: in  std_logic ; -- 261210 was BD_RESETn_PI
     CLK_50M_I   =>  OSC_CLK_50M_PI ,  --: in  std_logic
     CLOCKS_O    =>  clk_gr         ,  --: out  CLK_Form ;
     RSTn_O      =>  bd_rst_n       ,  --: out  std_logic ;
@@ -355,7 +373,7 @@ begin
     CLK_GI        =>  clk_gr      ,  --: in  CLK_form ;
     NIOSREG_GI    =>  niosreg_gr  ,  --: in  NIOSREG_form ;
     TOPSIG_GI     =>  topsig_gr   ,  --: in  TOPSIG_form
-    RSTn_I        =>  bd_rst_n       -- 261209 Nios starts only after the 1.5 s logic reset
+    RSTn_I        =>  bd_rst_n       -- 261209 Nios starts only after the logic reset (261210: ~2 ms, was 1.5 s)
   );
   
   i2c_block_rstn <= bd_rst_n and niosreg_gr.pwr_fpga_save; 
@@ -371,7 +389,7 @@ begin
 
   topsig_gr.board_info_v    <= UNIT_ID_DEF & X"0" & FPGA_VERSION & X"0" & '0' & PCB_VER_PI ;
   
-  topsig_gr.preset_n        <=  BD_RESETn_PI ;
+  topsig_gr.preset_n        <=  pwr_rst_n ; -- 261210 was BD_RESETn_PI
   topsig_gr.main_clk        <=  OSC_CLK_50M_PI ;  
   topsig_gr.com_date_v      <=  COMPILE_DATE ;
 
@@ -556,11 +574,11 @@ begin
 -- power save
 
 -- txm
-  F_TU_5V_EN            <=  BD_RESETn_PI and niosreg_gr.pwr_txm_5v_v; -- : out 
+  F_TU_5V_EN            <=  pwr_rst_n and niosreg_gr.pwr_txm_5v_v; -- : out 
 -- ru  
-  F_RU_5V_EN            <=  BD_RESETn_PI and niosreg_gr.pwr_ru_5v_v; -- : out 
-  F_RU_3_3V_EN          <=  BD_RESETn_PI and niosreg_gr.pwr_ru_3_3v_v; -- : out 
-  F_RU_N5V_EN      	 	<=  BD_RESETn_PI and niosreg_gr.pwr_ru_3_3v_v; -- : out 
+  F_RU_5V_EN            <=  pwr_rst_n and niosreg_gr.pwr_ru_5v_v; -- : out 
+  F_RU_3_3V_EN          <=  pwr_rst_n and niosreg_gr.pwr_ru_3_3v_v; -- : out 
+  F_RU_N5V_EN      	 	<=  pwr_rst_n and niosreg_gr.pwr_ru_3_3v_v; -- : out 
   
 --260427	process(BD_RESETn_PI, bnd_test_gr.pll_150m_clk, niosreg_gr.det_clr_reg_v) 
 --260427	begin

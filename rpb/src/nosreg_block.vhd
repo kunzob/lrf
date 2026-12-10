@@ -181,6 +181,8 @@ architecture behave of niosreg_block is
  signal rs422_232_reg : std_logic_vector(4 downto 0);
  signal diag_control : std_logic_vector(1 downto 0);
  signal completion_legacy_mode : std_logic;
+ signal nios_init_uart_bf : std_logic; -- 261210 boot timing LED
+ signal nios_init_uart_af : std_logic; -- 261210 boot timing LED
 begin
  NIOSREG_GO.RS422_232_SHDNN <= rs422_232_reg(4);
  NIOSREG_GO.RS422_232_SLEWN <= rs422_232_reg(3);
@@ -253,6 +255,8 @@ begin
 
   NIOSREG_GO.dac_iq_sel  <=  dac_iq_sel;
   NIOSREG_GO.dac_iq_data  <=  dac_iq_data;
+  NIOSREG_GO.nios_init_uart_bf <= nios_init_uart_bf; -- 261210
+  NIOSREG_GO.nios_init_uart_af <= nios_init_uart_af; -- 261210
 
   
 -- access selection signal
@@ -474,6 +478,8 @@ begin
 	  rom_read_cfg <= '0'; -- imsi
 	  dac_iq_data <= X"11C02060" ;
 	  dac_iq_sel <= '0'; -- '0' ramping value, '1' 66 fix value
+	  nios_init_uart_bf <= '0'; -- 261210
+	  nios_init_uart_af <= '0'; -- 261210
 	  
     elsif rising_edge(CLK_GI.main) then
 		if NIOSCPU_GI.cs_n = '0' and NIOSCPU_GI.wr_n = '0' then 
@@ -482,6 +488,8 @@ begin
 					case NIOSCPU_GI.addr_v(11 downto 0) is
 					
 						when X"072" => rs422_232_reg <= NIOSCPU_GI.wr_data_v(4 downto 0);
+                        when X"07A" => nios_init_uart_af <= NIOSCPU_GI.wr_data_v(0); -- 261210
+                        when X"07B" => nios_init_uart_bf <= NIOSCPU_GI.wr_data_v(0); -- 261210
                         when X"07F" => completion_legacy_mode <= NIOSCPU_GI.wr_data_v(0);
                         when X"080" => diag_control <= NIOSCPU_GI.wr_data_v(1 downto 0);
 						when X"010"  =>  pwr_save_reg_v         <=  NIOSCPU_GI.wr_data_v; --(0) ; 
