@@ -92,6 +92,7 @@
 
 //--260427#define TXM_INIT_TIME_TEST_CS 0x9 
 #define TXM_UART_ST_CS 		0x30
+#define F_READY_CS			0x3E // 261210 TXM F_READY level (bit 0, read only)
 #define PDOWN_CS			0x32 // 
 #define TRESET_CS			0x33 // 
 #define L_LOCK_CS			0x34 // 

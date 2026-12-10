@@ -28,6 +28,7 @@ package pkg_rpb is
 		test_sw_dbg     : std_logic_vector(3 downto 0) ;
 		board_info_v	: std_logic_vector(31 downto 0) ;
 		ipm_adc 		: std_logic ;
+		f_ready 		: std_logic ;  -- 261210 TXM F_READY (AH19), 2-FF synchronised
 --260427		txm_init_cnt	: std_logic_vector(31 downto 0) ;
 	end record;
 

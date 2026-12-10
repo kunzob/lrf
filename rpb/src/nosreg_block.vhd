@@ -679,6 +679,7 @@ when X"000"  =>  rd_data_v <=  TOPSIG_GI.com_date_v ;
 						when X"03b"  =>  rd_data_v <=  T_SPI_IF_GI.spi_if_bk_reg_v ;
 						when X"03c"  =>  rd_data_v <=  X"0000000" & "000" & TOPSIG_GI.ipm_adc ;
 						when X"03d"  =>  rd_data_v <=  rxm_rampping_mask_reg_v ;
+						when X"03e"  =>  rd_data_v <=  X"0000000" & "000" & TOPSIG_GI.f_ready ;  -- 261210 TXM F_READY
 					
 						when X"040"  =>  rd_data_v  <=  X"0000" & i2c_wrdata_v ; 
 						

@@ -289,6 +289,7 @@ architecture behave of rpb_top is
   signal t_spi_if_gr           : T_SPI_IF_Form ;
   signal rxm_io_cnt            : integer range 0 to 100000 ;  -- 261208 BME280 power-up hold counter
   signal rxm_io_ok             : std_logic ;                  -- 261208 '1' = RXM 3.3 V on for >= 2 ms
+  signal f_ready_meta, f_ready_sync : std_logic ;             -- 261210 F_READY synchroniser
   signal ad_csn_sr             : std_logic_vector(2 downto 0) ; -- 261209 AD5683 SYNC history (50 MHz)
   signal ad_win                : std_logic ;                  -- 261209 '1' = AD5683 frame + 40-60 ns after SYNC rise
   signal pcb_ver_v       : std_logic_vector(2 downto 0) ;  
@@ -373,6 +374,21 @@ begin
   topsig_gr.preset_n        <=  BD_RESETn_PI ;
   topsig_gr.main_clk        <=  OSC_CLK_50M_PI ;  
   topsig_gr.com_date_v      <=  COMPILE_DATE ;
+
+-- 261210 F_READY (AH19) from the TXM is asynchronous: 2-FF synchroniser on
+-- the 50 MHz main clock, read by the Nios at NIOSREG 0x03E (bit 0). Read
+-- only; it does not gate F_SHOT_TRG_IN (yet).
+  process(bd_rst_n, clk_gr.main)
+  begin
+    if bd_rst_n = '0' then
+      f_ready_meta <= '0' ;
+      f_ready_sync <= '0' ;
+    elsif rising_edge(clk_gr.main) then
+      f_ready_meta <= F_READY ;
+      f_ready_sync <= f_ready_meta ;
+    end if;
+  end process;
+  topsig_gr.f_ready         <=  f_ready_sync ;
   
   topsig_gr.debug_rxd       <=  UART_RX_PI_nios ;
   topsig_gr.debug2_rxd       <=  UART2_RX_PI_nios ;
