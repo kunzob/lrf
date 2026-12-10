@@ -684,7 +684,7 @@ typedef struct {
     unsigned int code_ref;
     alt_32 k_x1000;
 } apd_cal_t;
-static const apd_cal_t APD_CAL = { 0x5F78u, 6881L };   /* 261209 Phlux: 60.32 V @25 C, 17.5 mV/C (was 5308 = 13.5 mV/C) */
+static const apd_cal_t APD_CAL = { 0x5F78u, 5308L };   /* 261210 exp/phlux-13p5: Phlux 60.32 V @25 C, 13.5 mV/C (feature line uses 6881 = 17.5 mV/C) */
 
 /* 261209 AD5683 write (DAC + input register). VDD on DVDD_5V0 and VLOGIC on
  * +3V3_F are always on, so the code is kept while TXM/RXM are off, and the
