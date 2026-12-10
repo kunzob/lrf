@@ -2137,11 +2137,33 @@ void trst_write(void)
 	bp_write(TRESET_CS, data) ;
 }
 			
+/* 261210 stage 2: poll F_READY every 100 us for at most
+ * F_READY_TIMEOUT_US. Returns 1 as soon as it reads high, 0 on timeout. */
+#define F_READY_TIMEOUT_US 50000u
+static int wait_f_ready(void)
+{
+    unsigned int t;
+    for (t = 0u; t < F_READY_TIMEOUT_US; t += 100u) {
+        if (f_ready()) return 1;
+        usleep(100);
+    }
+    return f_ready();
+}
+
 static int accumulate(void)
 {
     alt_u32 started;
     if (bp_read(PWR_SAVE_CS) != 0x1111u) {
         rsPutnPort0("\n\rPWR ERR\n");
+        return 0;
+    }
+    /* 261210 stage 2: the trigger (TEST_START -> F_SHOT_TRG_IN) is sent
+     * only after the TXM drives F_READY high. TEST_START is written only
+     * here, so LAS and STT are both gated. No F_READY within the timeout:
+     * rails off, RDY ERR, no shot. */
+    if (!wait_f_ready()) {
+        bp_write(PWR_SAVE_CS, 1u);
+        rsPutnPort0("\n\rRDY ERR\n");
         return 0;
     }
     IOWR_ALTERA_AVALON_TIMER_CONTROL(TIMESTAMP_TIMER_BASE, ALTERA_AVALON_TIMER_CONTROL_STOP_MSK);
