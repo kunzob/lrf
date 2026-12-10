@@ -2153,14 +2153,11 @@ static int wait_f_ready(void)
 static int accumulate(void)
 {
     alt_u32 started;
-    if (bp_read(PWR_SAVE_CS) != 0x1111u) {
-        rsPutnPort0("\n\rPWR ERR\n");
-        return 0;
-    }
-    /* 261210 stage 2: the trigger (TEST_START -> F_SHOT_TRG_IN) is sent
-     * only after the TXM drives F_READY high. TEST_START is written only
-     * here, so LAS and STT are both gated. No F_READY within the timeout:
-     * rails off, RDY ERR, no shot. */
+    /* 261210 stage 2: TXM configured (packet + HZ_TYPE) -> F_READY high
+     * -> TEST_START (F_SHOT_TRG_IN), accumulation starts. TEST_START is
+     * written only here, so LAS and STT are both gated. No F_READY within
+     * the timeout: rails off, RDY ERR, no shot. The rails check is in
+     * test_start() (STT); LAS switches the rails on itself. */
     if (!wait_f_ready()) {
         bp_write(PWR_SAVE_CS, 1u);
         rsPutnPort0("\n\rRDY ERR\n");
@@ -2187,6 +2184,11 @@ static int accumulate(void)
 
 void test_start(void)
 {
+    /* 261210: STT can be typed with the rails off; LAS cannot. */
+    if (bp_read(PWR_SAVE_CS) != 0x1111u) {
+        rsPutnPort0("\n\rPWR ERR\n");
+        return;
+    }
     (void)accumulate();
 }
 
