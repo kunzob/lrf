@@ -9,7 +9,6 @@ static void bit_command(unsigned int which);
 static void pulse_delay(void);
 static void lrf_host_command(void);
 static int accumulate(void);
-static unsigned int las_rdy_seen;  /* 261210: F_READY seen high during accumulation */
 static unsigned int f_ready(void) { return bp_read(F_READY_CS) & 1u; }
 static int parse_hex_word(const unsigned char *text, unsigned int max_digits, unsigned int *value);
 void clear_U0struct(void)
@@ -265,9 +264,6 @@ void debug_HANDLER(void)
 			else if (str_cmp(debug_st.argv[0], "SWU") == 0) sw_shutdown_clr() ;
 			else if (str_cmp(debug_st.argv[0], "STP") == 0) cont_stop() ;
 			else if (str_cmp(debug_st.argv[0], "TMP") == 0) temp_read() ;
-			else if (str_cmp(debug_st.argv[0], "RDY") == 0) {   /* 261210 debug: F_READY level */
-				rsPutnPort0((alt_u8 *)(f_ready() ? "\n\rRDY:1\n" : "\n\rRDY:0\n"));
-			}
 			else if (str_cmp(debug_st.argv[0], "TRS") == 0) rcv_threshold() ;	
 			else if (str_cmp(debug_st.argv[0], "TRST") == 0) trst_write() ; 
 			else if (str_cmp(debug_st.argv[0], "TSPW") == 0) tspi_write() ;
@@ -861,29 +857,22 @@ void lasing_start(void)
      * TXM ready + packet, lase, TXM/RXM off, print T/V and TD/TDC.
      * The DAC keeps the compensated code afterwards. LT3482 SHDN is not
      * touched (FPGA logic, as in 8963610). */
-    unsigned int r_on, r_pkt, r_trg, r_end;   /* 261210 F_READY samples */
 
     las_rails_on();
-    r_on = f_ready();                         /* 5 ms after TXM/RXM on */
     if (!bme280_read_centiC_wait(&temperature, 0u) || !apd_dac_code(temperature, &code)) {
         bp_write(PWR_SAVE_CS, 1u);
         rsPutnPort0("\n\rTEMP ERR\n");
         return;
     }
     apd_dac_write(code);                      /* + 5 ms */
-    r_pkt = f_ready();                        /* before TXM ready poll + packet */
     if (!las_txm_start()) return;             /* TXM ERR: rails already off */
-    r_trg = f_ready();                        /* just before TEST_START */
     if (accumulate()) {
         unsigned char text[48];
-        r_end = f_ready();                    /* after the sequence, rails still on */
         /* 261209: rails off first (max_bin_read does the same), so the
          * print does not keep TXM/RXM on. Line 1: measured BME280
          * temperature (centi-C) and the DAC code applied for this LAS. */
         bp_write(PWR_SAVE_CS, 1u);
-        /* 261210 debug: R:<on><before packet><before trigger><during><end> */
-        sprintf((char *)text, "\n\rT:%ld V:%04X R:%u%u%u%u%u\n", (long)temperature, code,
-                r_on, r_pkt, r_trg, las_rdy_seen, r_end);
+        sprintf((char *)text, "\n\rT:%ld V:%04X\n", (long)temperature, code);
         rsPutnPort0(text);
         max_bin_read(HIST_SCAN_MIN_CNT_DEF);                  /* TD/TDC line */
     }
@@ -2168,11 +2157,9 @@ static int accumulate(void)
     IOWR_ALTERA_AVALON_TIMER_PERIODH(TIMESTAMP_TIMER_BASE, 0xFFFFu);
     IOWR_ALTERA_AVALON_TIMER_CONTROL(TIMESTAMP_TIMER_BASE,
         ALTERA_AVALON_TIMER_CONTROL_CONT_MSK | ALTERA_AVALON_TIMER_CONTROL_START_MSK);
-    las_rdy_seen = 0u;
     bp_write(TEST_START_CS, 1u);
     started = accumulation_timer_snap();
     for (;;) {
-        las_rdy_seen |= f_ready();            /* 261210 debug */
         if (bp_read(TOTAL_TEST_END_CS) == 1u) return 1;
         if ((alt_u32)(started - accumulation_timer_snap()) >= 1000000000u) break;
         usleep(100);
