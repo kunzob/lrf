@@ -674,7 +674,7 @@ void dac_sram(void)
 
 
 
-/* LAS/INIT APD compensation in whole-degree temperature bands. Current calibrated receiver: Phlux.
+/* LAS/INIT APD compensation in whole-degree temperature bands. Current calibrated receiver: Excelitas 5.
  * Numeric DAC bounds are NOT breakdown-voltage limits.
  * INIT and LAS update bias; TMP only measures and STT only starts acquisition.
  */
@@ -686,7 +686,7 @@ typedef struct {
     unsigned int code_ref;
     alt_32 k_x1000;
 } apd_cal_t;
-static const apd_cal_t APD_CAL = { 0x5F78u, 5308L };   /* 261210 exp/phlux-13p5: Phlux 60.32 V @25 C, 13.5 mV/C (feature line uses 6881 = 17.5 mV/C) */
+static const apd_cal_t APD_CAL = { 0x51FCu, 55043L };  /* 261211 Excelitas 5: 51.54 V @25 C, 0.14 V/C (was Phlux 0x5F78 / 5308) */
 
 /* 261209 AD5683 write (DAC + input register). VDD on DVDD_5V0 and VLOGIC on
  * +3V3_F are always on, so the code is kept while TXM/RXM are off, and the
