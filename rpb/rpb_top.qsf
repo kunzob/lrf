@@ -248,6 +248,8 @@ set_global_assignment -name VHDL_FILE src/acq_completion_guard.vhd
 set_global_assignment -name SDC_FILE completion_guard.sdc
 
 set_global_assignment -name VHDL_FILE src/ram_transfer.vhd
+set_global_assignment -name VHDL_FILE src/cdc_sync.vhd
+set_global_assignment -name SDC_FILE cdc_sync.sdc
 
 # Controlled experiment: restore ten input/trigger/divider register locations
 # from the hardware-tested temperature build. RTL and timing exceptions unchanged.

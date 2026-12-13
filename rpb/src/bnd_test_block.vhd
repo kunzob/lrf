@@ -302,7 +302,34 @@ architecture behave of BND_TEST_block is
   signal transfer_read_addr,transfer_clear_addr,transfer_commit_addr:std_logic_vector(11 downto 0);
   signal transfer_raw_capture,transfer_filtered_capture:std_logic_vector(63 downto 0);
 
+  -- 261214 timing fix: one reset per clock domain, released synchronously,
+  -- and Nios control pulses synchronized into the P0 domain.
+  signal acq_arst_n       : std_logic;
+  signal rst_75_n         : std_logic;
+  signal rst_p0_n         : std_logic;
+  signal rst_p90_n        : std_logic;
+  signal rst_sel_n        : std_logic;
+  signal test_start_p0    : std_logic;
+  signal txm_stop_p0      : std_logic;
+  signal clr_start_p0     : std_logic;
+  signal pls_80ms_done_p0 : std_logic;
+  signal pls_80ms_mask_p0 : std_logic;
+
 begin
+  acq_arst_n <= RSTn_I and pll_75m_locked;
+  rst_sync_75  : entity work.rst_sync port map(CLK=>pll_75m_clk,       ARST_N_I=>acq_arst_n, RST_N_O=>rst_75_n);
+  rst_sync_p0  : entity work.rst_sync port map(CLK=>pll_37_5m_p0_clk,  ARST_N_I=>acq_arst_n, RST_N_O=>rst_p0_n);
+  rst_sync_p90 : entity work.rst_sync port map(CLK=>pll_37_5m_p90_clk, ARST_N_I=>acq_arst_n, RST_N_O=>rst_p90_n);
+  rst_sync_sel : entity work.rst_sync port map(CLK=>pll_37_5m_sel_clk, ARST_N_I=>acq_arst_n, RST_N_O=>rst_sel_n);
+  BND_TEST_GO.rst_p0_n      <= rst_p0_n;
+  BND_TEST_GO.test_start_p0 <= test_start_p0;
+
+  sync_test_start : entity work.sync_bit port map(CLK=>pll_37_5m_p0_clk, RST_N=>rst_p0_n, D=>NIOSREG_GI.test_start_reg_v,  Q=>test_start_p0);
+  sync_txm_stop   : entity work.sync_bit port map(CLK=>pll_37_5m_p0_clk, RST_N=>rst_p0_n, D=>NIOSREG_GI.txm_stop_v,        Q=>txm_stop_p0);
+  sync_clr_start  : entity work.sync_bit port map(CLK=>pll_37_5m_p0_clk, RST_N=>rst_p0_n, D=>NIOSREG_GI.clr_start_reg_v,   Q=>clr_start_p0);
+  sync_80ms_done  : entity work.sync_bit port map(CLK=>pll_37_5m_p0_clk, RST_N=>rst_p0_n, D=>NIOSREG_GI.pls_80ms_test_done, Q=>pls_80ms_done_p0);
+  sync_80ms_mask  : entity work.sync_bit port map(CLK=>pll_37_5m_p0_clk, RST_N=>rst_p0_n, D=>NIOSREG_GI.pls_80ms_test_mask, Q=>pls_80ms_mask_p0);
+
   transfer_engine: entity work.ram_transfer
   port map(clk=>pll_75m_clk,rst_n=>RSTn_I,request=>intv_5ms_trs,
     raw_i=>ac_dpram_qb_rd_data_64,filtered_i=>ac_dpram_data_sh_d,old_i=>ac_dpram_b_nios_rd_data_64,
@@ -312,7 +339,7 @@ begin
 
  -- Passive acquisition diagnostics; no output feeds the acquisition datapath.
  acquisition_diag : entity work.acq_diagnostics
- port map(rst_n=>RSTn_I, cpu_clk=>CLK_GI.main, sample_clk=>pll_37_5m_sel_clk,
+ port map(rst_n=>acq_arst_n, cpu_clk=>CLK_GI.main, sample_clk=>pll_37_5m_sel_clk, -- 261214 was RSTn_I
  ram_clk=>pll_75m_clk, control=>NIOSREG_GI.diag_control, words=>BND_TEST_GO.diag_words,
  phase=>pll_37_5m_sel, shot=>pls_test_st, m_count=>one_pls_dpram_m_cnt,
  window_on=>one_pls_dpram_w_time, next_samples=>loopback_sig_in_m3,
@@ -430,14 +457,14 @@ begin
 
 	BND_TEST_GO.test_status <= hz_cnt & bnd_frm_cnt & pls_frm_cnt & X"000" & "00" & pll_37_5m_sel; -- dpram_wraddress_cnt; -- hz_cnt 4bits , bnd_frm_cnt 4bits , pls_frm_cnt 8 bits, dpram_wraddress_cnt 13 bits
 	
-	bnd_test_st <= NIOSREG_GI.test_start_reg_v; -- 100 nsec  
+	bnd_test_st <= test_start_p0; -- 261214 was NIOSREG_GI.test_start_reg_v (100 nsec, 50 MHz)
 
 -- 2p clear
-	clr_2p_test_st <= NIOSREG_GI.clr_start_reg_v ; -- 100 nsec  
+	clr_2p_test_st <= clr_start_p0 ; -- 261214 was NIOSREG_GI.clr_start_reg_v (100 nsec, 50 MHz)
 
-	process(RSTn_I, pll_37_5m_p0_clk)
+	process(rst_p0_n, pll_37_5m_p0_clk)
 	begin
-		if RSTn_I = '0' then
+		if rst_p0_n = '0' then
 			clr_2p_test_st_d <= '0' ;
 			clr_2p_test_st_d2 <= '0' ;
 			clr_2p_test_st_d3 <= '0' ;
@@ -450,9 +477,9 @@ begin
 		end if;
 	end process;
 
-	process(RSTn_I, clr_2p_end, pll_37_5m_p0_clk)
+	process(rst_p0_n, clr_2p_end, pll_37_5m_p0_clk)
 	begin
-		if RSTn_I = '0' or clr_2p_end = '1' then
+		if rst_p0_n = '0' or clr_2p_end = '1' then
 			clr_2p_det <= '0';
 		elsif pll_37_5m_p0_clk'event and pll_37_5m_p0_clk = '1' then
 			if clr_2p_st = '1' then
@@ -461,9 +488,9 @@ begin
 		end if;
 	end process;	
 	
-	process(RSTn_I, pll_37_5m_p0_clk, clr_2p_st)
+	process(rst_p0_n, pll_37_5m_p0_clk, clr_2p_st)
 	begin		
-		if RSTn_I = '0' then
+		if rst_p0_n = '0' then
 			pls_7500_2p_clr_cnt <= 3750 ; 	
 			dpram_wraddress_2p_clr_cnt <= (others => '1') ;	
 		elsif pll_37_5m_p0_clk'event and pll_37_5m_p0_clk = '1' then
@@ -479,9 +506,9 @@ begin
 		end if;
 	end process;	
 	
-	process(RSTn_I, pll_37_5m_p0_clk, pls_7500_2p_clr_cnt)
+	process(rst_p0_n, pll_37_5m_p0_clk, pls_7500_2p_clr_cnt)
 	begin
-		if RSTn_I = '0' then
+		if rst_p0_n = '0' then
 			clr_2p_end <= '0' ;
 		elsif pll_37_5m_p0_clk'event and pll_37_5m_p0_clk = '1' then
 --			if pls_7500_2p_clr_cnt = 3700 then 	
@@ -494,16 +521,16 @@ begin
 	end process;
 	
 --
-    laser_trg_req <= bnd_test_st ;
+    laser_trg_req <= NIOSREG_GI.test_start_reg_v ; -- 261214 unchanged output timing (was bnd_test_st)
 	
     F_SHOT_TRG <= not laser_trg_req;
 	BND_TEST_GO.f_shot_trg_req <= not laser_trg_req;
 	
 
 --
-	process(RSTn_I, pll_37_5m_p0_clk, pls_test_st, NIOSREG_GI.txm_stop_v)
+	process(rst_p0_n, pll_37_5m_p0_clk, pls_test_st, txm_stop_p0)
 	begin		
-		if RSTn_I = '0' or NIOSREG_GI.txm_stop_v = '1' then
+		if rst_p0_n = '0' or txm_stop_p0 = '1' then
 --0502 imsi			pls_7500_cnt <= 3741 ; 	-- 1usec = 3750 count -- 3800	= 7600/2
 			pls_7500_cnt <= 3731 ; 	-- 1usec = 3750 count -- 3800	= 7600/2
 			dpram_wraddress_cnt <= (others => '1') ;	-- 12~0  -- 2^13 0~8192		/ 2800 -- 1db0
@@ -523,12 +550,12 @@ begin
 	
 -- bundles(150 pulse) counting	
 
-	process(RSTn_I, pll_37_5m_p0_clk, pls_7500_cnt, bnd_frm_cnt, bnd_type, NIOSREG_GI.txm_stop_v)
+	process(rst_p0_n, pll_37_5m_p0_clk, pls_7500_cnt, bnd_frm_cnt, bnd_type, txm_stop_p0)
 	begin
 		if bnd_test_st = '1' or next_hz_start = '1'  then
 			pls_frm_cnt <= (others => '0') ; 
 		elsif pll_37_5m_p0_clk'event and pll_37_5m_p0_clk = '1' then
-			if RSTn_I = '0' or NIOSREG_GI.txm_stop_v = '1' then 
+			if rst_p0_n = '0' or txm_stop_p0 = '1' then 
 -- 0502 imsi & test				pls_frm_cnt <= X"96";
 				pls_frm_cnt <= X"95";
 			else
@@ -547,9 +574,9 @@ begin
 	end process;
 
 -- 150 pulse(1 bundle) end point	
-	process(RSTn_I, pll_37_5m_p0_clk, pls_7500_cnt, pls_frm_cnt)
+	process(rst_p0_n, pll_37_5m_p0_clk, pls_7500_cnt, pls_frm_cnt)
 	begin
-		if RSTn_I = '0' then
+		if rst_p0_n = '0' then
 			pls_150_end <= '0' ;
 		elsif pll_37_5m_p0_clk'event and pll_37_5m_p0_clk = '1' then
 --0502 imsi			if pls_7500_cnt = 3739 then 	-- 1usec = 3750 count 	-- 3800	= 7600/2
@@ -579,12 +606,12 @@ begin
 
 -- bundles(150 pulse) counting		
 
-	process(RSTn_I, pll_37_5m_p0_clk, pls_7500_cnt, bnd_frm_cnt, bnd_type, NIOSREG_GI.txm_stop_v)
+	process(rst_p0_n, pll_37_5m_p0_clk, pls_7500_cnt, bnd_frm_cnt, bnd_type, txm_stop_p0)
 	begin
 		if bnd_test_st = '1' or next_hz_start = '1' then 
 			bnd_frm_cnt <= (others => '0') ;
 		elsif pll_37_5m_p0_clk'event and pll_37_5m_p0_clk = '1' then
-			if RSTn_I = '0' or NIOSREG_GI.txm_stop_v = '1' then 
+			if rst_p0_n = '0' or txm_stop_p0 = '1' then 
 				bnd_frm_cnt <= (others => '1') ;
 			else
 --0502 imsi				if pls_7500_cnt = 3741 and pls_test_st = '1' then 	-- 1usec = 3750 count	-- = 7600/2	
@@ -602,9 +629,9 @@ begin
 
 	
 -- bundles(150 pulse) end point		
-	process(RSTn_I, pll_37_5m_p0_clk, pls_7500_cnt, bnd_frm_cnt, bnd_type)
+	process(rst_p0_n, pll_37_5m_p0_clk, pls_7500_cnt, bnd_frm_cnt, bnd_type)
 	begin
-		if RSTn_I = '0' or bnd_test_st = '1' then
+		if rst_p0_n = '0' or bnd_test_st = '1' then
 			bnd_test_end <= '0' ;
 		elsif pll_37_5m_p0_clk'event and pll_37_5m_p0_clk = '1' then
 --0502 imsi			if pls_7500_cnt = 3740 then 	-- 1usec = 3750 count	-- 3800 = 7600/2	
@@ -620,9 +647,9 @@ begin
 		end if;
 	end process;
 	
-	process(RSTn_I, pll_37_5m_p0_clk)
+	process(rst_p0_n, pll_37_5m_p0_clk)
 	begin
-		if RSTn_I = '0'  then 
+		if rst_p0_n = '0'  then 
 			intv_5ms_cnt <= X"2DC6B" ;
 		elsif pll_37_5m_p0_clk'event and pll_37_5m_p0_clk = '1' then
 			if intv_5ms_cnt = X"2DC6B" then    -- before 5msec X"E4D00" 50msec
@@ -635,9 +662,9 @@ begin
 		end if;
 	end process;
 	
-	process(RSTn_I, NIOSREG_GI.test_start_reg_v, NIOSREG_GI.txm_stop_v, bnd_test_end, pll_37_5m_p0_clk)
+	process(rst_p0_n, test_start_p0, txm_stop_p0, bnd_test_end, pll_37_5m_p0_clk)
 	begin
-		if RSTn_I = '0' or NIOSREG_GI.test_start_reg_v = '1' or NIOSREG_GI.txm_stop_v = '1' then 
+		if rst_p0_n = '0' or test_start_p0 = '1' or txm_stop_p0 = '1' then 
 			intv_80ms_cnt	<=  X"2DC6C0" ; -- 80msec -- 37,500,000 hz/ 12.5 hz = 3,000,000=2DC6C0
 		elsif pll_37_5m_p0_clk'event and pll_37_5m_p0_clk = '1' then
 			if intv_80ms_cnt = X"2DC6C0" then -- 80msec
@@ -649,9 +676,9 @@ begin
 			end if;
 		end if;
 	end process;
-	process(RSTn_I, pll_37_5m_p0_clk, intv_80ms_cnt)
+	process(rst_p0_n, pll_37_5m_p0_clk, intv_80ms_cnt)
 	begin		
-		if RSTn_I = '0' or NIOSREG_GI.pls_80ms_test_done = '1' or NIOSREG_GI.pls_80ms_test_mask = '1' then
+		if rst_p0_n = '0' or pls_80ms_done_p0 = '1' or pls_80ms_mask_p0 = '1' then
 			pls_80ms_test_time <= '0' ;	
 		elsif pll_37_5m_p0_clk'event and pll_37_5m_p0_clk = '1' then
 			if intv_80ms_cnt = X"0000" then 
@@ -663,9 +690,9 @@ begin
 	end process;
 
 	
-	process(RSTn_I, NIOSREG_GI.test_start_reg_v, NIOSREG_GI.txm_stop_v, bnd_test_end, pll_37_5m_p0_clk)
+	process(rst_p0_n, test_start_p0, txm_stop_p0, bnd_test_end, pll_37_5m_p0_clk)
 	begin
-		if RSTn_I = '0' or NIOSREG_GI.test_start_reg_v = '1' or NIOSREG_GI.txm_stop_v = '1' then
+		if rst_p0_n = '0' or test_start_p0 = '1' or txm_stop_p0 = '1' then
 			hz_cnt <= "0000";
 		elsif pll_37_5m_p0_clk'event and pll_37_5m_p0_clk = '1' then
 			if intv_80ms_cnt = X"2DC6C0" then -- 80msec
@@ -680,9 +707,9 @@ begin
     BND_TEST_GO.hz_cnt <= hz_cnt;
 
 -- add new next_hz	
-	process(RSTn_I, NIOSREG_GI.txm_stop_v, pll_37_5m_p0_clk)
+	process(rst_p0_n, txm_stop_p0, pll_37_5m_p0_clk)
 	begin
-		if RSTn_I = '0' or NIOSREG_GI.txm_stop_v = '1' then
+		if rst_p0_n = '0' or txm_stop_p0 = '1' then
 			 next_hz_start <= '0';
 		elsif pll_37_5m_p0_clk'event and pll_37_5m_p0_clk = '1' then
 			if intv_80ms_cnt = X"2DC6BF" then 
@@ -696,9 +723,9 @@ begin
 	end process;
 	
 -- 261022 change
-	process(RSTn_I, NIOSREG_GI.test_start_reg_v, NIOSREG_GI.txm_stop_v, bnd_test_end, pll_37_5m_p0_clk)
+	process(rst_p0_n, test_start_p0, txm_stop_p0, bnd_test_end, pll_37_5m_p0_clk)
 	begin
-	if RSTn_I = '0' or NIOSREG_GI.test_start_reg_v = '1' then
+	if rst_p0_n = '0' or test_start_p0 = '1' then
 		sequence_end_pending <= '0';
 	elsif pll_37_5m_p0_clk'event and pll_37_5m_p0_clk = '1' then
 		if intv_80ms_cnt = X"000001" then -- 80msec
@@ -718,9 +745,9 @@ begin
 
 -- interval 100 msec	 : 26.667 nsec clock 3,750,000 count hex 165A0BC0
 	
-	process(RSTn_I, pll_37_5m_p0_clk, pls_7500_cnt, bnd_frm_cnt, bnd_type)
+	process(rst_p0_n, pll_37_5m_p0_clk, pls_7500_cnt, bnd_frm_cnt, bnd_type)
 	begin
-		if RSTn_I = '0' then
+		if rst_p0_n = '0' then
 			one_pulse_test_end <= '0' ;
 		elsif pll_37_5m_p0_clk'event and pll_37_5m_p0_clk = '1' then
 			if pls_7500_cnt = 3740 then 	-- 1usec = 3750 count		
@@ -732,27 +759,27 @@ begin
 	end process;
 
 --
-	process(RSTn_I, pll_37_5m_p0_clk)
+	process(rst_p0_n, pll_37_5m_p0_clk)
 	begin
-		if RSTn_I = '0' then
+		if rst_p0_n = '0' then
 			lsr_trg_p0	<= '0' ;
 		elsif pll_37_5m_p0_clk'event and pll_37_5m_p0_clk = '1' then
 			lsr_trg_p0 <= RSV_SHT_TRG_I ; 
 		end if;
 	end process;
 
-	process(RSTn_I, pll_37_5m_p90_clk)
+	process(rst_p90_n, pll_37_5m_p90_clk)
 	begin
-		if RSTn_I = '0' then
+		if rst_p90_n = '0' then
 			lsr_trg_p90	<= '0' ;
 		elsif pll_37_5m_p90_clk'event and pll_37_5m_p90_clk = '1' then
 			lsr_trg_p90 <= RSV_SHT_TRG_I ; 
 		end if;
 	end process;
 	
-	process(RSTn_I, pll_37_5m_p180_clk)
+	process(rst_p0_n, pll_37_5m_p180_clk)
 	begin
-		if RSTn_I = '0' then
+		if rst_p0_n = '0' then
 			lsr_trg_p180	<= '0' ;
 			lsr_trg_p180_d	<= '0' ;
 		elsif pll_37_5m_p180_clk'event and pll_37_5m_p180_clk = '1' then
@@ -761,9 +788,9 @@ begin
 		end if;
 	end process;
 
-	process(RSTn_I, pll_37_5m_p270_clk)
+	process(rst_p90_n, pll_37_5m_p270_clk)
 	begin
-		if RSTn_I = '0' then
+		if rst_p90_n = '0' then
 			lsr_trg_p270	<= '0' ;
 			lsr_trg_p270_d	<= '0' ;
 		elsif pll_37_5m_p270_clk'event and pll_37_5m_p270_clk = '1' then
@@ -774,9 +801,9 @@ begin
 	
 ------
 
-	process(RSTn_I, pll_37_5m_p0_clk, lsr_trg_p0, lsr_trg_p90, lsr_trg_p180, lsr_trg_p270)
+	process(rst_p0_n, pll_37_5m_p0_clk, lsr_trg_p0, lsr_trg_p90, lsr_trg_p180, lsr_trg_p270)
 	begin
-		if RSTn_I = '0' then
+		if rst_p0_n = '0' then
 			lsr_trg_point <= (others => '0') ;
 			pll_37_5m_sel <= (others => '0') ;
             pls_test_st_0 <= '0';
@@ -845,9 +872,9 @@ begin
 		end if;
 	end process;
 
-	process(RSTn_I, pll_37_5m_sel_clk)
+	process(rst_sel_n, pll_37_5m_sel_clk)
 	begin
-		if RSTn_I = '0' then
+		if rst_sel_n = '0' then
             pls_test_st_d1 <= '0';	
             pls_test_st_d2 <= '0';	
 		elsif pll_37_5m_sel_clk'event and pll_37_5m_sel_clk = '1' then
@@ -855,9 +882,9 @@ begin
             pls_test_st_d2 <= pls_test_st_d1;											
 		end if;
 	end process;
-	process(RSTn_I, pll_37_5m_sel_clk)
+	process(rst_sel_n, pll_37_5m_sel_clk)
 	begin
-		if RSTn_I = '0' then
+		if rst_sel_n = '0' then
             pls_test_st_s0 <= '0';			
 		elsif pll_37_5m_sel_clk'event and pll_37_5m_sel_clk = '1' then
             pls_test_st_s0 <= pls_test_st_d2;	-- 0m offset					
@@ -874,45 +901,45 @@ begin
 
     loopback_sig <= SND_STOP_NE_ADC_MP572_O; -- F_ADC_MP572_LE_I; 
 
-	process(RSTn_I, pll_37_5m_p0_clk) 
+	process(rst_p0_n, pll_37_5m_p0_clk) 
 	begin
-		if RSTn_I = '0' then
+		if rst_p0_n = '0' then
 			loopback_sig_0_d <= '0';
 		elsif pll_37_5m_p0_clk'event and pll_37_5m_p0_clk = '1' then
 			loopback_sig_0_d <= loopback_sig; 
 		end if;
 	end process;
   
-	process(RSTn_I, pll_37_5m_p90_clk) 
+	process(rst_p90_n, pll_37_5m_p90_clk) 
 	begin
-		if RSTn_I = '0' then
+		if rst_p90_n = '0' then
 			loopback_sig_90_d <= '0';
 		elsif pll_37_5m_p90_clk'event and pll_37_5m_p90_clk = '1' then
 			loopback_sig_90_d <= loopback_sig ;
 		end if;
 	end process;
 	
-	process(RSTn_I, pll_37_5m_p180_clk) 
+	process(rst_p0_n, pll_37_5m_p180_clk) 
 	begin
-		if RSTn_I = '0' then
+		if rst_p0_n = '0' then
 			loopback_sig_180_d <= '0';
 		elsif pll_37_5m_p180_clk'event and pll_37_5m_p180_clk = '1' then
 			loopback_sig_180_d <= loopback_sig;
 		end if;
 	end process;
 	
-	process(RSTn_I, pll_37_5m_p270_clk) 
+	process(rst_p90_n, pll_37_5m_p270_clk) 
 	begin
-		if RSTn_I = '0' then
+		if rst_p90_n = '0' then
 			loopback_sig_270_d <= '0';
 		elsif pll_37_5m_p270_clk'event and pll_37_5m_p270_clk = '1' then
 			loopback_sig_270_d <= loopback_sig ;
 		end if;
 	end process;
 
-	process(RSTn_I, pll_37_5m_sel_clk ) 
+	process(rst_sel_n, pll_37_5m_sel_clk ) 
 	begin
-		if RSTn_I = '0' then
+		if rst_sel_n = '0' then
 			test_sig <= '0';
 		elsif pll_37_5m_sel_clk'event and pll_37_5m_sel_clk = '1' then 
 --			if one_pls_15000d4_cnt = X"0100" then -- test default X"0006"
@@ -952,9 +979,9 @@ begin
 	BND_TEST_GO.test_sig_out <= test_sig_out;
 	
 	
-	process(RSTn_I, pll_37_5m_p0_clk) 
+	process(rst_p0_n, pll_37_5m_p0_clk) 
 	begin
-		if RSTn_I = '0' then
+		if rst_p0_n = '0' then
 			loopback_sig_375_0_d    <= '0'; 
 			loopback_sig_375_0_d2   <= '0'; 
 			loopback_sig_375_90_d   <= '0'; 
@@ -1260,9 +1287,9 @@ begin
 -- new dac ad9106
 
   BND_TEST_GO.rxm_dac_trg <= rxm_dac_trg;
-	process(RSTn_I, pll_37_5m_p0_clk) 
+	process(rst_p0_n, pll_37_5m_p0_clk) 
 	begin
-		if RSTn_I = '0' then
+		if rst_p0_n = '0' then
 			rxm_dac_trg <= '1';
 		elsif pll_37_5m_p0_clk'event and pll_37_5m_p0_clk = '1' then
 			if dpram_wraddress_cnt = X"000" and NIOSREG_GI.rxm_rampping_mask = '0' then 
@@ -1492,9 +1519,9 @@ begin
 --			end if;
 --		end if;
 --	end process;	
-	process(RSTn_I, pls_test_st, pll_37_5m_sel_clk) 
+	process(rst_sel_n, pls_test_st, pll_37_5m_sel_clk) 
 	begin
-		if RSTn_I = '0' then	
+		if rst_sel_n = '0' then	
 			one_pls_dpram_m_cnt <= X"EA6" ;
 		elsif pll_37_5m_sel_clk'event and pll_37_5m_sel_clk = '1' then
 			if pls_test_st = '1' then 
@@ -1506,9 +1533,9 @@ begin
 			end if;
 		end if;
 	end process;
-	process(RSTn_I, pll_37_5m_sel_clk, one_pls_dpram_m_cnt) 
+	process(rst_sel_n, pll_37_5m_sel_clk, one_pls_dpram_m_cnt) 
 	begin
-		if RSTn_I = '0' then	
+		if rst_sel_n = '0' then	
 			one_pls_dpram_w_time <= '0' ;
 		elsif pll_37_5m_sel_clk'event and pll_37_5m_sel_clk = '1' then
 			if one_pls_dpram_m_cnt = X"000" then  
@@ -1519,9 +1546,9 @@ begin
 		end if;
 	end process;	
 	
-	process(RSTn_I,  pll_37_5m_sel_clk) 
+	process(rst_sel_n,  pll_37_5m_sel_clk) 
 	begin
-		if RSTn_I = '0' then	
+		if rst_sel_n = '0' then	
 			one_pls_dpram_cnt <= X"EA6" ;
 		elsif pll_37_5m_sel_clk'event and pll_37_5m_sel_clk = '1' then
 			one_pls_dpram_cnt <= one_pls_dpram_m_cnt;
@@ -1533,8 +1560,8 @@ begin
 	
 	dpram_a12d64_accum_3210   : dpram_a12d64_2p
 	port map(
-		aclr_a		=> not RSTn_I   ,
-		aclr_b		=> not RSTn_I   ,
+		aclr_a		=> not rst_75_n   ,
+		aclr_b		=> not rst_75_n   ,
 		clock_a		=> pll_75m_clk   ,
 		clock_b		=> pll_75m_clk   ,
 		wren_a		=> ac_dpram_a12d64_wren   ,
@@ -1572,9 +1599,9 @@ begin
   BND_TEST_GO.ac_dpram_rd_data_v <= ac_dpram_nios_rd_data_64(31 downto 0) when NIOSREG_GI.ac_dpram_rd_add_v(0) = '1' else
 									ac_dpram_nios_rd_data_64(63 downto 32) ; 
 	
-	process(RSTn_I, pll_37_5m_p0_clk)
+	process(rst_p0_n, pll_37_5m_p0_clk)
 	begin
-		if RSTn_I = '0' then
+		if rst_p0_n = '0' then
 			intv_5ms_trs <= '0';
 		elsif pll_37_5m_p0_clk'event and pll_37_5m_p0_clk = '1' then
 			if intv_5ms_cnt = X"00FFF" then 
@@ -1587,8 +1614,8 @@ begin
 --nios
 	dpram_a12d64_accum_nios   : dpram_a12d64_2p
 	port map(
-		aclr_a		=> not RSTn_I   ,
-		aclr_b		=> not RSTn_I   ,
+		aclr_a		=> not rst_75_n   ,
+		aclr_b		=> not rst_75_n   ,
 		clock_a		=> pll_75m_clk   ,
 		clock_b		=> pll_75m_clk   ,
 		wren_a		=> ac_dpram_nios_wren   ,
@@ -1646,9 +1673,9 @@ begin
 
 -------------------------------------------------------------------
 
-	process(RSTn_I, pll_75m_clk)
+	process(rst_75_n, pll_75m_clk)
 	begin
-		if RSTn_I = '0' then
+		if rst_75_n = '0' then
             ramping_st_0 <= '0';			
             ramping_st_1 <= '0';			
 --928            ramping_st <= '0';			
@@ -1661,9 +1688,9 @@ begin
 	end process;
     ramping_st <= ramping_st_0 and not(ramping_st_1) ;						
 	
-	process(RSTn_I, ramping_st, pll_75m_clk) 
+	process(rst_75_n, ramping_st, pll_75m_clk) 
 	begin
-		if RSTn_I = '0' then	
+		if rst_75_n = '0' then	
 			ramping_cnt <= X"1D4C" ; -- 7500 X"EA6" 3750;
 		elsif pll_75m_clk'event and pll_75m_clk = '1' then
 			if ramping_st = '1' then 
@@ -1678,9 +1705,9 @@ begin
 
 -------------------------------------------------------------------------------------
 
-	process(RSTn_I, ramping_st, pll_75m_clk) 
+	process(rst_75_n, ramping_st, pll_75m_clk) 
 	begin
-		if RSTn_I = '0' or ramping_st = '1' then   -- X"0000"
+		if rst_75_n = '0' or ramping_st = '1' then   -- X"0000"
 -- Excelitas ramping start		
 			ramping_data_i <= X"1C63"; -- I data
 			ramping_data_q <= X"1CEB"; -- Q data
@@ -2048,9 +2075,9 @@ begin
 		end if;
 	end process;
 
-	process(RSTn_I, ramping_st, pll_75m_clk) 
+	process(rst_75_n, ramping_st, pll_75m_clk) 
 	begin
-		if RSTn_I = '0' or ramping_st = '1' then   -- X"0000"
+		if rst_75_n = '0' or ramping_st = '1' then   -- X"0000"
 			ramping_data <= X"1C63"; -- rising I data	Excelitas
 --			ramping_data <= X"1CA7"; -- rising I data	Phlux
 		elsif pll_75m_clk'event and pll_75m_clk = '1' then	
@@ -2070,9 +2097,9 @@ begin
 		end if;
 	end process;
 	
-	process(RSTn_I, pll_75m_clk) 
+	process(rst_75_n, pll_75m_clk) 
 	begin
-		if RSTn_I = '0' then
+		if rst_75_n = '0' then
 			ramping_clk <= '0';
 		elsif pll_75m_clk'event and pll_75m_clk = '0' then				
 			if ramping_cnt(0) = '0' then -- rising ramping I data 

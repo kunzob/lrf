@@ -142,7 +142,9 @@ package pkg_rpb is
 		rsv_sht_trg_in_det	    : std_logic ;
 		snd_stop_ne_adc_mp572_det	    : std_logic ;
 		f_shot_trg_req 	        : std_logic ;
-		pls_test_st 	: std_logic ; 
+		pls_test_st 	: std_logic ;
+		rst_p0_n        : std_logic ; -- 261214 reset released on P0
+		test_start_p0   : std_logic ; -- 261214 test_start_reg_v synchronized to P0
 		pll_150m_clk         : std_logic ;
 		pll_150m_locked       : std_logic ;
 		pll_75m_clk	: std_logic ; 

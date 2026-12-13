@@ -27,6 +27,8 @@ architecture behave of TEST_SIG_block is
     signal bnd_test_end        : std_logic ;  
   
 	signal laser_trg_req  : std_logic ;
+	signal laser_trg_req_p0 : std_logic ; -- 261214
+	signal test_slot_p0     : std_logic ; -- 261214
 	signal test_status    : std_logic_vector(31 downto 0) ;  	
 	signal test_lpbk_sig 	 : std_logic ;
 	signal add_rsv_sht_trg_i_shft  : std_logic_vector(9 downto 0) ;  
@@ -43,6 +45,10 @@ architecture behave of TEST_SIG_block is
 begin
 
 	laser_trg_req <= NIOSREG_GI.test_start_reg_v when NIOSREG_GI.test_slot_ing_reg_v = '1'  else '0';
+	-- 261214 timing fix: P0-domain copy for the P0 counters (start synchronized to P0)
+	sync_slot : entity work.sync_bit port map(CLK=>BND_TEST_GI.pll_37_5m_p0_clk, RST_N=>BND_TEST_GI.rst_p0_n,
+	  D=>NIOSREG_GI.test_slot_ing_reg_v, Q=>test_slot_p0);
+	laser_trg_req_p0 <= BND_TEST_GI.test_start_p0 and test_slot_p0;
 	
 	process(laser_trg_req, CLK_GI.main) 
 	begin
@@ -56,9 +62,9 @@ begin
     add_rsv_sht_trg_i <= add_rsv_sht_trg_i_shft(4) and not(add_rsv_sht_trg_i_shft(9)) ; 
     TEST_SIG_GO.rsv_sht_tgr_i <= add_rsv_sht_trg_i when NIOSREG_GI.test_slot_ing_reg_v = '1'  else '0' ;
 	
-	process(RSTn_I, BND_TEST_GI.pll_37_5m_p0_clk, BND_TEST_GI.pls_test_st) 
+	process(BND_TEST_GI.rst_p0_n, BND_TEST_GI.pll_37_5m_p0_clk, BND_TEST_GI.pls_test_st) 
 	begin		
-		if RSTn_I = '0' then
+		if BND_TEST_GI.rst_p0_n = '0' then
 			pls_7500_cnt <= 3749 ; 	-- 1usec = 3750 count 
 			dpram_wraddress_cnt <= (others => '1') ;	
 		elsif BND_TEST_GI.pll_37_5m_p0_clk'event and BND_TEST_GI.pll_37_5m_p0_clk = '1' then
@@ -74,12 +80,12 @@ begin
 		end if;
 	end process;
 
-	process(RSTn_I, BND_TEST_GI.pll_37_5m_p0_clk, pls_7500_cnt, bnd_frm_cnt, BND_TEST_GI.bnd_type) 
+	process(BND_TEST_GI.rst_p0_n, BND_TEST_GI.pll_37_5m_p0_clk, pls_7500_cnt, bnd_frm_cnt, BND_TEST_GI.bnd_type) 
 	begin
-		if NIOSREG_GI.test_start_reg_v = '1' or next_hx_start = '1' then 
+		if BND_TEST_GI.test_start_p0 = '1' or next_hx_start = '1' then 
 			pls_frm_cnt <= (others => '0') ; 
 		elsif BND_TEST_GI.pll_37_5m_p0_clk'event and BND_TEST_GI.pll_37_5m_p0_clk = '1' then
-			if RSTn_I = '0' then 
+			if BND_TEST_GI.rst_p0_n = '0' then 
 				pls_frm_cnt <= X"96";
 			else
 				if pls_7500_cnt = 3748 then 	-- 1usec = 3750 count		
@@ -95,9 +101,9 @@ begin
 		end if;
 	end process;	
 
-	process(RSTn_I, BND_TEST_GI.pll_37_5m_p0_clk)
+	process(BND_TEST_GI.rst_p0_n, BND_TEST_GI.pll_37_5m_p0_clk)
 	begin
-		if RSTn_I = '0' then 
+		if BND_TEST_GI.rst_p0_n = '0' then 
 			pulse_again <= '0' ;
 		elsif BND_TEST_GI.pll_37_5m_p0_clk'event and BND_TEST_GI.pll_37_5m_p0_clk = '1' then
 			if pls_7500_cnt = 3748 then 	-- 1usec = 3750 count	
@@ -112,9 +118,9 @@ begin
 		end if;
 	end process;	
 
-	process(RSTn_I, BND_TEST_GI.pll_37_5m_p0_clk, pls_7500_cnt, pls_frm_cnt)
+	process(BND_TEST_GI.rst_p0_n, BND_TEST_GI.pll_37_5m_p0_clk, pls_7500_cnt, pls_frm_cnt)
 	begin
-		if RSTn_I = '0' then
+		if BND_TEST_GI.rst_p0_n = '0' then
 			pls_150_end <= '0' ;
 		elsif BND_TEST_GI.pll_37_5m_p0_clk'event and BND_TEST_GI.pll_37_5m_p0_clk = '1' then
 			if pls_7500_cnt = 3748 then 	-- 1usec = 3750 count	
@@ -127,12 +133,12 @@ begin
 		end if;
 	end process;
 		
-	process(RSTn_I, BND_TEST_GI.pll_37_5m_p0_clk, pls_7500_cnt, laser_trg_req, bnd_frm_cnt, BND_TEST_GI.bnd_type)
+	process(BND_TEST_GI.rst_p0_n, BND_TEST_GI.pll_37_5m_p0_clk, pls_7500_cnt, laser_trg_req_p0, bnd_frm_cnt, BND_TEST_GI.bnd_type)
 	begin
-		if laser_trg_req = '1' or next_hx_start = '1' then 
+		if laser_trg_req_p0 = '1' or next_hx_start = '1' then 
 			bnd_frm_cnt <= (others => '0') ;
 		elsif BND_TEST_GI.pll_37_5m_p0_clk'event and BND_TEST_GI.pll_37_5m_p0_clk = '1' then
-			if RSTn_I = '0' then
+			if BND_TEST_GI.rst_p0_n = '0' then
 				bnd_frm_cnt <= (others => '1') ;
 			else
 				if pls_7500_cnt = 3748 then 	-- 1usec = 3750 count
@@ -146,9 +152,9 @@ begin
 		end if;
 	end process;		
 	
-	process(RSTn_I, BND_TEST_GI.pll_37_5m_p0_clk, pls_7500_cnt, bnd_frm_cnt, laser_trg_req, BND_TEST_GI.bnd_type)
+	process(BND_TEST_GI.rst_p0_n, BND_TEST_GI.pll_37_5m_p0_clk, pls_7500_cnt, bnd_frm_cnt, laser_trg_req_p0, BND_TEST_GI.bnd_type)
 	begin
-		if RSTn_I = '0' or laser_trg_req = '1' then
+		if BND_TEST_GI.rst_p0_n = '0' or laser_trg_req_p0 = '1' then
 			bnd_test_end <= '0' ;
 		elsif BND_TEST_GI.pll_37_5m_p0_clk'event and BND_TEST_GI.pll_37_5m_p0_clk = '1' then
 			if pls_7500_cnt = 3748 then 	-- 1usec = 3750 count
@@ -164,9 +170,9 @@ begin
 	end process;
 
 -- interval 5 msec between 150 pulse	 : 26.667 nsec clock 187,500 count hex 2DC6C
-	process(RSTn_I, BND_TEST_GI.pll_37_5m_p0_clk)
+	process(BND_TEST_GI.rst_p0_n, BND_TEST_GI.pll_37_5m_p0_clk)
 	begin
-		if RSTn_I = '0' or BND_TEST_GI.pls_test_st = '1' then
+		if BND_TEST_GI.rst_p0_n = '0' or BND_TEST_GI.pls_test_st = '1' then
 			intv_5ms_cnt <= X"2DC6B" ;
 --			intv_5ms_cnt <= X"E4E1B" ;
 		elsif BND_TEST_GI.pll_37_5m_p0_clk'event and BND_TEST_GI.pll_37_5m_p0_clk = '1' then
@@ -181,9 +187,9 @@ begin
 			end if;			
 		end if;
 	end process;
-	process(RSTn_I, BND_TEST_GI.pll_37_5m_p0_clk)
+	process(BND_TEST_GI.rst_p0_n, BND_TEST_GI.pll_37_5m_p0_clk)
 	begin
-		if RSTn_I = '0' or BND_TEST_GI.pls_test_st = '1' then
+		if BND_TEST_GI.rst_p0_n = '0' or BND_TEST_GI.pls_test_st = '1' then
 			intv_5ms_end <= '0';
 			intv_5ms_end_next_150_st <= '0' ;
 		elsif BND_TEST_GI.pll_37_5m_p0_clk'event and BND_TEST_GI.pll_37_5m_p0_clk = '1' then
@@ -204,9 +210,9 @@ begin
 	TEST_SIG_GO.test_lpbk_sig <= '0' ; -- not used
 			
 -- interval 100 msec	 : 26.667 nsec clock 3,750,000 count hex 165A0BC0
-	process(RSTn_I, BND_TEST_GI.pll_37_5m_p0_clk)
+	process(BND_TEST_GI.rst_p0_n, BND_TEST_GI.pll_37_5m_p0_clk)
 	begin
-		if RSTn_I = '0' or NIOSREG_GI.test_start_reg_v = '1' then
+		if BND_TEST_GI.rst_p0_n = '0' or BND_TEST_GI.test_start_p0 = '1' then
 			intv_80ms_cnt	<= X"2DC6C0" ;
 			hz_cnt <= "0000";
 		elsif BND_TEST_GI.pll_37_5m_p0_clk'event and BND_TEST_GI.pll_37_5m_p0_clk = '1' then
@@ -221,9 +227,9 @@ begin
 		end if;
 	end process;
 	
-	process(RSTn_I, BND_TEST_GI.pll_37_5m_p0_clk)
+	process(BND_TEST_GI.rst_p0_n, BND_TEST_GI.pll_37_5m_p0_clk)
 	begin
-		if RSTn_I = '0' then
+		if BND_TEST_GI.rst_p0_n = '0' then
 			 next_hx_start <= '0';
 		elsif BND_TEST_GI.pll_37_5m_p0_clk'event and BND_TEST_GI.pll_37_5m_p0_clk = '1' then
 			if intv_80ms_cnt = X"2DC6BF" then 

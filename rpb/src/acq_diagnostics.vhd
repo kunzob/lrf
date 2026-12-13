@@ -24,6 +24,8 @@ architecture monitor of acq_diagnostics is
  signal s_over,r_over:std_logic;
  signal snap:diag_words_t;signal valid:std_logic;signal epoch:unsigned(31 downto 0);
  signal settle:integer range 0 to 4;
+ -- 261214 timing fix: reset released per clock domain
+ signal rst_p_n,rst_s_n,rst_r_n,rst_c_n:std_logic;
  type shadow_t is array(0 to 5) of std_logic_vector(63 downto 0);
  signal shadow:shadow_t;signal known:std_logic_vector(5 downto 0);
  type bins_t is array(0 to 5) of integer;
@@ -38,10 +40,14 @@ architecture monitor of acq_diagnostics is
   if sum(32)='1' then v:=(others=>'1');overflow:='1';else v:=sum(31 downto 0);end if;
  end;
 begin
- process(phase_clk,rst_n)
+ rs_p: entity work.rst_sync port map(CLK=>phase_clk, ARST_N_I=>rst_n,RST_N_O=>rst_p_n);
+ rs_s: entity work.rst_sync port map(CLK=>sample_clk,ARST_N_I=>rst_n,RST_N_O=>rst_s_n);
+ rs_r: entity work.rst_sync port map(CLK=>ram_clk,   ARST_N_I=>rst_n,RST_N_O=>rst_r_n);
+ rs_c: entity work.rst_sync port map(CLK=>cpu_clk,   ARST_N_I=>rst_n,RST_N_O=>rst_c_n);
+ process(phase_clk,rst_p_n)
   variable v:counters_t(0 to 3);variable ov:std_logic;
  begin
-  if rst_n='0' then ctl_p_meta<="00";ctl_p<="00";ack_p<="00";pc<=(others=>(others=>'0'));p_over<='0';
+  if rst_p_n='0' then ctl_p_meta<="00";ctl_p<="00";ack_p<="00";pc<=(others=>(others=>'0'));p_over<='0';
   elsif rising_edge(phase_clk) then
    ctl_p_meta<=control;ctl_p<=ctl_p_meta;ack_p<=ctl_p;
    if ctl_p="00" then pc<=(others=>(others=>'0'));p_over<='0';
@@ -50,10 +56,10 @@ begin
    end if;
   end if;
  end process;
- process(sample_clk,rst_n)
+ process(sample_clk,rst_s_n)
   variable v:counters_t(0 to 23);variable ov:std_logic;variable a,n:integer;
  begin
-  if rst_n='0' then
+  if rst_s_n='0' then
    ctl_s_meta<="00";ctl_s<="00";ack_s<="00";sc<=(others=>(others=>'0'));s_over<='0';
   elsif rising_edge(sample_clk) then
    ctl_s_meta<=control;ctl_s<=ctl_s_meta;ack_s<=ctl_s;
@@ -83,10 +89,10 @@ begin
    end if;
   end if;
  end process;
- process(ram_clk,rst_n)
+ process(ram_clk,rst_r_n)
   variable v:counters_t(0 to 39);variable ov:std_logic;variable a,j,n:integer;
  begin
-  if rst_n='0' then
+  if rst_r_n='0' then
    ctl_r_meta<="00";ctl_r<="00";ack_r<="00";rc<=(others=>(others=>'0'));r_over<='0';
    shadow<=(others=>(others=>'0'));known<=(others=>'0');
   elsif rising_edge(ram_clk) then
@@ -146,9 +152,9 @@ begin
    end if;
   end if;
  end process;
- process(cpu_clk,rst_n)
+ process(cpu_clk,rst_c_n)
  begin
-  if rst_n='0' then
+  if rst_c_n='0' then
    ack_s_meta<="00";ack_s_cpu<="00";ack_r_meta<="00";ack_r_cpu<="00";
    ack_p_meta<="00";ack_p_cpu<="00";
    snap<=(others=>(others=>'0'));valid<='0';epoch<=(others=>'0');settle<=0;

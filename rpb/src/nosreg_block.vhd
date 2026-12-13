@@ -150,6 +150,8 @@ architecture behave of niosreg_block is
 --260427  signal rng_list_cnt : std_logic_vector(7 downto 0);
   signal pls_80ms_test_mask    : std_logic;	
   signal bd_rst_reg_v   : std_logic;
+  signal txm_stop_cnt           : integer range 0 to 4 ;  -- 261214
+  signal pls_80ms_test_done_cnt : integer range 0 to 4 ;  -- 261214
   signal nios_rstn  : std_logic;	
   signal rxm_rampping_mask_reg_v : std_logic_vector(31 downto 0);
   signal rxm_dac_rstn  : std_logic;
@@ -290,14 +292,20 @@ begin
 --    end if;
 --  end process;
 
-  process(NIOSCPU_GI)  
+  -- 261214 timing fix: registered decode. It was combinational from the
+  -- Avalon bus and could glitch onto the global reset. Same width, 1 clock later.
+  process(RSTn_I, CLK_GI.main)
   begin
-    if NIOSCPU_GI.cs_n = '0' and NIOSCPU_GI.wr_n = '0' and NIOSCPU_GI.addr_v(15 downto 0) =  X"dead" then
-      bd_rst_reg_v <= '0' ;
-    else
+    if RSTn_I = '0' then
       bd_rst_reg_v <= '1' ;
+    elsif rising_edge(CLK_GI.main) then
+      if NIOSCPU_GI.cs_n = '0' and NIOSCPU_GI.wr_n = '0' and NIOSCPU_GI.addr_v(15 downto 0) =  X"dead" then
+        bd_rst_reg_v <= '0' ;
+      else
+        bd_rst_reg_v <= '1' ;
+      end if;
     end if;
-  end process;  
+  end process;
   nios_rstn <= bd_rst_reg_v;
   
 ----------------------------------------------------------------------------------------------------------------------
@@ -330,16 +338,25 @@ begin
     end if;
   end process;
   
-   process(NIOSCPU_GI)  
+  -- 261214 timing fix: registered decode, held for at least 5 clocks (100 ns)
+  -- so the 37.5 MHz acquisition domain can synchronize it.
+  process(RSTn_I, CLK_GI.main)
   begin
-    if NIOSCPU_GI.cs_n = '0' and NIOSCPU_GI.wr_n = '0' and NIOSCPU_GI.addr_v(15 downto 0) =  X"0013" then
---	  if NIOSCPU_GI.wr_data_v(15 downto 0) = X"A5A5" then
-		txm_stop_v <= '1' ;
---	  end if;
-    else
-      txm_stop_v  <=  '0' ;
+    if RSTn_I = '0' or nios_rstn = '0' then
+      txm_stop_v   <= '0' ;
+      txm_stop_cnt <= 0 ;
+    elsif rising_edge(CLK_GI.main) then
+      if NIOSCPU_GI.cs_n = '0' and NIOSCPU_GI.wr_n = '0' and NIOSCPU_GI.addr_v(15 downto 0) =  X"0013" then
+        txm_stop_v   <= '1' ;
+        txm_stop_cnt <= 4 ;
+      elsif txm_stop_cnt /= 0 then
+        txm_stop_v   <= '1' ;
+        txm_stop_cnt <= txm_stop_cnt - 1 ;
+      else
+        txm_stop_v   <= '0' ;
+      end if;
     end if;
-  end process;    
+  end process;
   
   process(NIOSCPU_GI)  
   begin
@@ -367,14 +384,24 @@ begin
   clr_start_reg_v <= clr_start_reg_d(0) and not(clr_start_reg_d(5)); -- 100 nsec (20 nsec x 5)
   
 -- 80ms 
-  process(NIOSCPU_GI)  
+  -- 261214 timing fix: registered decode, held for at least 5 clocks (100 ns).
+  process(RSTn_I, CLK_GI.main)
   begin
-    if NIOSCPU_GI.cs_n = '0' and NIOSCPU_GI.wr_n = '0' and NIOSCPU_GI.addr_v(15 downto 0) =  X"0023" then
-      pls_80ms_test_done <= '1' ;
-    else
-      pls_80ms_test_done <= '0' ;
+    if RSTn_I = '0' or nios_rstn = '0' then
+      pls_80ms_test_done     <= '0' ;
+      pls_80ms_test_done_cnt <= 0 ;
+    elsif rising_edge(CLK_GI.main) then
+      if NIOSCPU_GI.cs_n = '0' and NIOSCPU_GI.wr_n = '0' and NIOSCPU_GI.addr_v(15 downto 0) =  X"0023" then
+        pls_80ms_test_done     <= '1' ;
+        pls_80ms_test_done_cnt <= 4 ;
+      elsif pls_80ms_test_done_cnt /= 0 then
+        pls_80ms_test_done     <= '1' ;
+        pls_80ms_test_done_cnt <= pls_80ms_test_done_cnt - 1 ;
+      else
+        pls_80ms_test_done     <= '0' ;
+      end if;
     end if;
-  end process;  
+  end process;
   
   -- ad spi if access
   process(NIOSCPU_GI)  
