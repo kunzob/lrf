@@ -152,6 +152,9 @@ architecture behave of niosreg_block is
   signal bd_rst_reg_v   : std_logic;
   signal txm_stop_cnt           : integer range 0 to 4 ;  -- 261214
   signal pls_80ms_test_done_cnt : integer range 0 to 4 ;  -- 261214
+  signal bnd_status_s, sig_status_s : std_logic_vector(31 downto 0); -- 261214
+  signal lsr_point_s : std_logic_vector(3 downto 0); -- 261214
+  signal p80_time_s  : std_logic; -- 261214
   signal nios_rstn  : std_logic;	
   signal rxm_rampping_mask_reg_v : std_logic_vector(31 downto 0);
   signal rxm_dac_rstn  : std_logic;
@@ -185,6 +188,12 @@ architecture behave of niosreg_block is
  signal nios_init_uart_bf : std_logic; -- 261210 boot timing LED
  signal nios_init_uart_af : std_logic; -- 261210 boot timing LED
 begin
+  -- 261214 timing fix: P0-domain status read by the Nios, synchronized to
+  -- the 50 MHz bus clock (multi-bit values only update when stable).
+  sync_bnd_status : entity work.status_sync generic map(W=>32) port map(CLK=>CLK_GI.main, RST_N=>RSTn_I, D=>BND_TEST_GI.test_status, Q=>bnd_status_s);
+  sync_sig_status : entity work.status_sync generic map(W=>32) port map(CLK=>CLK_GI.main, RST_N=>RSTn_I, D=>TEST_SIG_GI.test_status, Q=>sig_status_s);
+  sync_lsr_point  : entity work.status_sync generic map(W=>4)  port map(CLK=>CLK_GI.main, RST_N=>RSTn_I, D=>BND_TEST_GI.lsr_trg_point, Q=>lsr_point_s);
+  sync_p80_time   : entity work.sync_bit port map(CLK=>CLK_GI.main, RST_N=>RSTn_I, D=>BND_TEST_GI.pls_80ms_test_time, Q=>p80_time_s);
  NIOSREG_GO.RS422_232_SHDNN <= rs422_232_reg(4);
  NIOSREG_GO.RS422_232_SLEWN <= rs422_232_reg(3);
  NIOSREG_GO.RS422_232_TDTX_TERM <= rs422_232_reg(2);
@@ -262,10 +271,15 @@ begin
 -- access selection signal
 
 -- accumulation buffer #1 0x2000 ~ 0x3fff 
-  process(NIOSCPU_GI)  
+  -- 261214: stays combinational on purpose. The 75 MHz histogram RAM has a
+  -- 2-clock read latency, and the read must finish inside the NP slave's
+  -- 60 ns read window; a register here would not leave enough time.
+  -- cdc_sync.sdc bounds this path. The RAM write-address mux no longer
+  -- depends on this decode (bnd_test_block selects on transfer busy).
+  process(NIOSCPU_GI)
   begin
     if NIOSCPU_GI.cs_n = '0' and NIOSCPU_GI.rd_n = '0' and NIOSCPU_GI.addr_v(15 downto 13) = "001" then -- 0x2000 ~
-      ac_dpram_rd_add_v <= NIOSCPU_GI.addr_v(12 downto 0);	
+      ac_dpram_rd_add_v <= NIOSCPU_GI.addr_v(12 downto 0);
 	  ac_dpram_rd_en <= '1';
     else
       ac_dpram_rd_add_v  <=  (others => '0') ;
@@ -581,7 +595,7 @@ begin
   
 --> Read block
 --  process(NIOSCPU_GI, TOPSIG_GI, I2CRES_GI)  -- commented 161116
-  process(NIOSCPU_GI, TOPSIG_GI, I2CRES_GI, BND_TEST_GI, completion_legacy_mode) -- 261116
+  process(NIOSCPU_GI, TOPSIG_GI, I2CRES_GI, BND_TEST_GI, completion_legacy_mode, bnd_status_s, sig_status_s, lsr_point_s, p80_time_s) -- 261116, 261214
   begin
     if NIOSCPU_GI.cs_n = '0' and NIOSCPU_GI.rd_n = '0' then 
 		if NIOSCPU_GI.addr_v(15) = '0' then
@@ -678,9 +692,9 @@ when X"000"  =>  rd_data_v <=  TOPSIG_GI.com_date_v ;
 	--					when X"012"  =>  test start 
 	--					when X"013"  =>  test stop 
 	--					when X"014"  =>  accumulation data clear 
-						when X"015"  =>  rd_data_v <= BND_TEST_GI.test_status;
-						when X"016"  =>  rd_data_v <= TEST_SIG_GI.test_status;
-						when X"017"  =>  rd_data_v <= X"0000000" & BND_TEST_GI.lsr_trg_point;
+						when X"015"  =>  rd_data_v <= bnd_status_s; -- 261214 was BND_TEST_GI.test_status (P0 domain)
+						when X"016"  =>  rd_data_v <= sig_status_s; -- 261214 was TEST_SIG_GI.test_status (P0 domain)
+						when X"017"  =>  rd_data_v <= X"0000000" & lsr_point_s; -- 261214 was BND_TEST_GI.lsr_trg_point
 					
 						when X"018"  =>  rd_data_v <= X"0000000" & "000" & test_slot_ing_reg_v;
 						when X"019"  =>  rd_data_v <= X"0000" & test_slot_reg_v;
@@ -689,7 +703,7 @@ when X"000"  =>  rd_data_v <=  TOPSIG_GI.com_date_v ;
 						when X"01e"  =>   rd_data_v <= X"0000000" & "000" & BND_TEST_GI.total_test_end; -- 261116
 					
 						when X"022"  =>  rd_data_v <= X"0000000" & "000" & pls_80ms_test_mask;
-						when X"023"  =>  rd_data_v <= X"0000000" & "000" & BND_TEST_GI.pls_80ms_test_time;							
+						when X"023"  =>  rd_data_v <= X"0000000" & "000" & p80_time_s; -- 261214 was BND_TEST_GI.pls_80ms_test_time							
 					
 						when X"028"  =>  rd_data_v <= X"0000000" & offset_adc ;
 						when X"029"  =>  rd_data_v <= X"000000" & offset_cnt;

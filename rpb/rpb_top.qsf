@@ -241,8 +241,6 @@ set_global_assignment -name QIP_FILE src/pll/pll_75m.qip
 set_global_assignment -name SIP_FILE src/pll/pll_75m.sip
 set_global_assignment -name SDC_FILE acquisition_clocks.sdc
 
-set_global_assignment -name VHDL_FILE src/acq_diagnostics.vhd
-set_global_assignment -name SDC_FILE diagnostics.sdc
 
 set_global_assignment -name VHDL_FILE src/acq_completion_guard.vhd
 set_global_assignment -name SDC_FILE completion_guard.sdc

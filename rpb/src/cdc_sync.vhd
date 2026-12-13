@@ -57,3 +57,40 @@ begin
   end process;
   Q <= sync;
 end rtl;
+
+library ieee;
+use ieee.std_logic_1164.all;
+
+-- status_sync : brings a multi-bit status value (counters read by the Nios)
+--               into CLK. The output only takes a value that was sampled the
+--               same on two consecutive edges, so a read never returns a mix
+--               of old and new bits.
+entity status_sync is
+  generic(W : positive := 32);
+  port(
+    CLK   : in  std_logic;
+    RST_N : in  std_logic;
+    D     : in  std_logic_vector(W-1 downto 0);
+    Q     : out std_logic_vector(W-1 downto 0)
+  );
+end status_sync;
+
+architecture rtl of status_sync is
+  signal s1, s2, q_r : std_logic_vector(W-1 downto 0) := (others => '0');
+begin
+  process(RST_N, CLK)
+  begin
+    if RST_N = '0' then
+      s1  <= (others => '0');
+      s2  <= (others => '0');
+      q_r <= (others => '0');
+    elsif rising_edge(CLK) then
+      s1 <= D;
+      s2 <= s1;
+      if s1 = s2 then
+        q_r <= s2;
+      end if;
+    end if;
+  end process;
+  Q <= q_r;
+end rtl;

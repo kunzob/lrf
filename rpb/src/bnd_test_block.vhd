@@ -314,6 +314,11 @@ architecture behave of BND_TEST_block is
   signal clr_start_p0     : std_logic;
   signal pls_80ms_done_p0 : std_logic;
   signal pls_80ms_mask_p0 : std_logic;
+  signal hz_cfg_in        : std_logic_vector(8 downto 0);
+  signal hz_cfg_p0        : std_logic_vector(8 downto 0);
+  signal ramp_mask_p0     : std_logic;
+  signal dac_cfg_in       : std_logic_vector(32 downto 0);
+  signal dac_cfg_75       : std_logic_vector(32 downto 0);
 
 begin
   acq_arst_n <= RSTn_I and pll_75m_locked;
@@ -329,6 +334,12 @@ begin
   sync_clr_start  : entity work.sync_bit port map(CLK=>pll_37_5m_p0_clk, RST_N=>rst_p0_n, D=>NIOSREG_GI.clr_start_reg_v,   Q=>clr_start_p0);
   sync_80ms_done  : entity work.sync_bit port map(CLK=>pll_37_5m_p0_clk, RST_N=>rst_p0_n, D=>NIOSREG_GI.pls_80ms_test_done, Q=>pls_80ms_done_p0);
   sync_80ms_mask  : entity work.sync_bit port map(CLK=>pll_37_5m_p0_clk, RST_N=>rst_p0_n, D=>NIOSREG_GI.pls_80ms_test_mask, Q=>pls_80ms_mask_p0);
+  sync_ramp_mask  : entity work.sync_bit port map(CLK=>pll_37_5m_p0_clk, RST_N=>rst_p0_n, D=>NIOSREG_GI.rxm_rampping_mask, Q=>ramp_mask_p0);
+  -- Settings registers written by the Nios: taken over only when stable.
+  hz_cfg_in  <= NIOSREG_GI.txm_continus_v & NIOSREG_GI.hz_type_reg_v;
+  sync_hz_cfg  : entity work.status_sync generic map(W=>9)  port map(CLK=>pll_37_5m_p0_clk, RST_N=>rst_p0_n, D=>hz_cfg_in,  Q=>hz_cfg_p0);
+  dac_cfg_in <= NIOSREG_GI.dac_iq_sel & NIOSREG_GI.dac_iq_data;
+  sync_dac_cfg : entity work.status_sync generic map(W=>33) port map(CLK=>pll_75m_clk,      RST_N=>rst_75_n, D=>dac_cfg_in, Q=>dac_cfg_75);
 
   transfer_engine: entity work.ram_transfer
   port map(clk=>pll_75m_clk,rst_n=>RSTn_I,request=>intv_5ms_trs,
@@ -337,17 +348,9 @@ begin
     read_addr=>transfer_read_addr,clear_addr=>transfer_clear_addr,commit_addr=>transfer_commit_addr,
     raw_o=>transfer_raw_capture,filtered_o=>transfer_filtered_capture,sum_o=>ac_dpram_nios_wr_data_64);
 
- -- Passive acquisition diagnostics; no output feeds the acquisition datapath.
- acquisition_diag : entity work.acq_diagnostics
- port map(rst_n=>acq_arst_n, cpu_clk=>CLK_GI.main, sample_clk=>pll_37_5m_sel_clk, -- 261214 was RSTn_I
- ram_clk=>pll_75m_clk, control=>NIOSREG_GI.diag_control, words=>BND_TEST_GO.diag_words,
- phase=>pll_37_5m_sel, shot=>pls_test_st, m_count=>one_pls_dpram_m_cnt,
- window_on=>one_pls_dpram_w_time, next_samples=>loopback_sig_in_m3,
- ram_we=>ac_dpram_a12d64_wren, ram_addr=>ac_dpram_wraddress,
- samples=>loopback_sig_in_d, ram_old=>ac_dpram_rd_data_64, ram_new=>ac_dpram_wr_data_64,
- transferring=>intv_5ms_dpram_trs, long_we=>ac_dpram_nios_wren,
- long_addr=>ac_dpram_nios_wraddress, transfer_raw=>transfer_raw_capture,
- transfer_filtered=>transfer_filtered_capture,phase_clk=>pll_37_5m_p0_clk,phase_shot=>pls_test_st_0);
+ -- 261214 timing fix: passive acq_diagnostics debug block removed (unused by
+ -- software; source of most failing setup/hold paths). Its registers read 0.
+ BND_TEST_GO.diag_words <= (others => (others => '0'));
 
 
 
@@ -445,9 +448,9 @@ begin
 --	end process;	
 	
 	
-	bnd_type <= NIOSREG_GI.hz_type_reg_v(3 downto 0); -- bnd_type(3 downto 0); how many of 150 pulse 
-	again_hz_type <= NIOSREG_GI.hz_type_reg_v(7 downto 4); -- again_hz_type(3 downto 0); how many of send bundle(pulse groups) 
-	cnt_sng_type <= NIOSREG_GI.txm_continus_v; --hz_type_reg_v(8); -- cnt_sig_type; '1' continuous '0' single
+	bnd_type <= hz_cfg_p0(3 downto 0); -- 261214 was NIOSREG_GI.hz_type_reg_v(3 downto 0); -- bnd_type(3 downto 0); how many of 150 pulse 
+	again_hz_type <= hz_cfg_p0(7 downto 4); -- 261214 was NIOSREG_GI.hz_type_reg_v(7 downto 4); -- again_hz_type(3 downto 0); how many of send bundle(pulse groups) 
+	cnt_sng_type <= hz_cfg_p0(8); -- 261214 was NIOSREG_GI.txm_continus_v; --hz_type_reg_v(8); -- cnt_sig_type; '1' continuous '0' single
 
 	
 	BND_TEST_GO.pll_75m_clk <= pll_75m_clk;
@@ -713,7 +716,7 @@ begin
 			 next_hz_start <= '0';
 		elsif pll_37_5m_p0_clk'event and pll_37_5m_p0_clk = '1' then
 			if intv_80ms_cnt = X"2DC6BF" then 
-				if hz_cnt /= again_hz_type or NIOSREG_GI.txm_continus_v = '1' then 
+				if hz_cnt /= again_hz_type or hz_cfg_p0(8) = '1' then -- 261214 was NIOSREG_GI.txm_continus_v 
 					next_hz_start <= '1';
 				end if;
 			else					
@@ -1292,7 +1295,7 @@ begin
 		if rst_p0_n = '0' then
 			rxm_dac_trg <= '1';
 		elsif pll_37_5m_p0_clk'event and pll_37_5m_p0_clk = '1' then
-			if dpram_wraddress_cnt = X"000" and NIOSREG_GI.rxm_rampping_mask = '0' then 
+			if dpram_wraddress_cnt = X"000" and ramp_mask_p0 = '0' then  
 				rxm_dac_trg <= '0';
 			else 
 				rxm_dac_trg <= '1';
@@ -1629,7 +1632,9 @@ begin
 		rden_b		=> '1', 
 		q_b			=> ac_dpram_b_nios_rd_data_64   
 	); 
-    ac_dpram_nios_wraddress <= NIOSREG_GI.ac_dpram_rd_add_v(12 downto 1) when NIOSREG_GI.ac_dpram_rd_en='1' else transfer_commit_addr;
+    -- 261214 timing fix: select on the 75 MHz transfer-busy flag, not on the
+    -- Nios read decode, so a bus glitch cannot redirect a commit write.
+    ac_dpram_nios_wraddress <= transfer_commit_addr when intv_5ms_dpram_trs='1' else NIOSREG_GI.ac_dpram_rd_add_v(12 downto 1);
     ac_dpram_b_nios_address_buf <= transfer_read_addr when intv_5ms_dpram_trs='1' else
       dpram_wraddress_2p_clr_cnt(11 downto 0) when clr_2p_det='1' else X"000";
 
@@ -2081,7 +2086,7 @@ begin
 			ramping_data <= X"1C63"; -- rising I data	Excelitas
 --			ramping_data <= X"1CA7"; -- rising I data	Phlux
 		elsif pll_75m_clk'event and pll_75m_clk = '1' then	
-			if NIOSREG_GI.dac_iq_sel = '0' then
+			if dac_cfg_75(32) = '0' then -- 261214 was NIOSREG_GI.dac_iq_sel
 				if ramping_cnt(0) = '1' then 
 					ramping_data <= ramping_data_i; -- rising I data
 				else
@@ -2089,9 +2094,9 @@ begin
 				end if;	
 			else	
 				if ramping_cnt(0) = '1' then 
-					ramping_data <= NIOSREG_GI.dac_iq_data(15 downto 0); -- rising I data
+					ramping_data <= dac_cfg_75(15 downto 0); -- 261214 synchronized copy; -- rising I data
 				else
-					ramping_data <= NIOSREG_GI.dac_iq_data(31 downto 16); -- rising Q data
+					ramping_data <= dac_cfg_75(31 downto 16); -- 261214 synchronized copy; -- rising Q data
 				end if;	
 			end if;
 		end if;
