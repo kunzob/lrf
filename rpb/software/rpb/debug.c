@@ -234,7 +234,6 @@ void debug_HANDLER(void)
 			else if (str_cmp(debug_st.argv[0], "MAX") == 0) rx_measure_report() ; // nearest targets (rx_filter.c): TD/TDC + TN lines
 			else if (str_cmp(debug_st.argv[0], "ACL") == 0) acc_clear() ;
 			
-			else if (str_cmp(debug_st.argv[0], "CNT2") == 0) rx_raw_dump();	// raw window dump, no floor
 			else if (str_cmp(debug_st.argv[0], "RXF") == 0) rx_cmd_params();	// RXF [alpha_x10 beta 3|5]
 			else if (str_cmp(debug_st.argv[0], "RXD") == 0) rx_cmd_debug();	// detector internals
 			else if (str_cmp(debug_st.argv[0], "CNT") == 0) cnt_read() ;	
@@ -850,11 +849,11 @@ static alt_u32 accumulation_timer_snap(void)
 
 
 /* 261213 LAS rates. code = HZ_TYPE (0x11): again_hz_type (groups) << 4 |
- * bnd_type (bundles of 150 pulses per group); the same code goes into TXM
- * packet byte A, as LAS (0x1A) and STT always sent. TXH and >LM,Mt send
- * A = 0..3 instead; 3/5/10 Hz with A = code is not yet bench-checked. */
-static const struct { unsigned int rate, code, groups; } las_rates[] = {
-    { 1u, 0x1Au, 1u }, { 3u, 0x3Au, 3u }, { 5u, 0x55u, 5u }, { 10u, 0xA1u, 10u }
+ * bnd_type (bundles of 150 pulses per group). txa = TXM packet byte A:
+ * 1 Hz keeps 0x1A (LAS and STT always sent it); 3/5/10 Hz use 0x01/0x02/
+ * 0x03 as >LM,Mt does (A = 0x3A stopped the TXM after one group). */
+static const struct { unsigned int rate, code, txa, groups; } las_rates[] = {
+    { 1u, 0x1Au, 0x1Au, 1u }, { 3u, 0x3Au, 0x01u, 3u }, { 5u, 0x55u, 0x02u, 5u }, { 10u, 0xA1u, 0x03u, 10u }
 };
 #define LAS_RATES (sizeof(las_rates) / sizeof(las_rates[0]))
 
@@ -879,8 +878,8 @@ static void las_report(unsigned int g, unsigned int n)
         sprintf((char *)text, "\n\rT:%ld V:%04X\n", (long)las_temp, las_code);
         rsPutnPort0(text);
     }
-    if (g == n) rx_measure_report();          /* rails off, TD/TDC + TN */
-    else rx_report_lines();                   /* rails stay on for the next group */
+    if (g == n) rx_measure_report();          /* rails off, filter, TD/TDC + TN */
+    else rx_print_result();                   /* filtered before the ACL; rails stay on */
 }
 
 /* LAS [1|3|5|10]. No argument = 1 Hz single shot, as before. */
@@ -1021,9 +1020,11 @@ static int las_txm_start(unsigned int rate)
         0xAA, 0xDD, 0x10, 0x01, 0x1A, 0x00,      /* [4] = A: rate code below */
         0x00, 0x00, 0x01, 0x30, 0xBB, 0xCC
     };
-    unsigned int k = las_rate_slot(rate), code, i;
+    unsigned int k = las_rate_slot(rate), code, txa, i;
 
-    code = las_rates[(k == LAS_RATES) ? 0u : k].code;
+    if (k == LAS_RATES) k = 0u;
+    code = las_rates[k].code;
+    txa = las_rates[k].txa;
 
     for (i = 0; i < 1023u; ++i)
         if (bp_read(TXM_UART_ST_CS) == 0x79u) break;
@@ -1034,7 +1035,7 @@ static int las_txm_start(unsigned int rate)
     }
 
     waiting(5100);
-    for (i = 0; i < sizeof(packet); ++i) rsPutcPort1((i == 4u) ? (unsigned char)code : packet[i]);
+    for (i = 0; i < sizeof(packet); ++i) rsPutcPort1((i == 4u) ? (unsigned char)txa : packet[i]);
     bp_write(HZ_TYPE_CS, code);
     waiting(9999);
     return 1;
@@ -1377,7 +1378,8 @@ static void pulse_delay(void)
 }
 
 /* 261209 Power-on sequence, called by main() right after '>'. The Nios is
- * held in reset until the FPGA logic reset (bd_rst_n, 1.5 s) has ended, so
+ * held in reset until the FPGA logic reset (bd_rst_n, ~2 ms since the
+ * boot-speed change) has ended, so
  * every register write here takes effect.
  * 1. TXM/RXM on, wait 2.5 ms.
  * 2. Write the 25 C APD code.
@@ -2018,20 +2020,20 @@ void test_start(void)
     (void)accumulate();
 }
 
-/* Has the next group already put a bundle into the long RAM? s0 = 0x15
- * read in the gap after group g. In the gap the bundle and pulse counts
- * (bits 27..16) stand still; when the next group starts they reset and
- * the pulse count runs, but the long RAM is first written ~0.1 ms after
- * its first bundle ends, when the bundle count leaves 0 (or, with one
- * bundle a group, when hz_cnt passes g). Read twice: 0x15 crosses clock
- * domains. */
-static int group_overrun(unsigned int s0, unsigned int g)
+/* Has the next group already put a bundle into the long RAM? b0 = bundle
+ * count (0x15 bits 27..24) read in the gap after group g. The pulse count
+ * keeps running in the gap (the TXM keeps firing), so only the bundle
+ * count and hz_cnt are used: the next group resets the bundle count to 0
+ * and writes the long RAM ~0.1 ms after its first bundle, when the count
+ * leaves 0 (with one bundle a group, when hz_cnt passes g). Read twice:
+ * 0x15 crosses clock domains. */
+static int group_overrun(unsigned int b0, unsigned int g)
 {
-    unsigned int k, s;
+    unsigned int k, s, b;
     for (k = 0u; k < 2u; ++k) {
         s = bp_read(BND_TEST_STATUS_CS);
-        if (((s >> 28) & 0xFu) <= g &&
-            ((s & 0x0FFF0000u) == s0 || ((s >> 24) & 0xFu) == 0u)) return 0;
+        b = (s >> 24) & 0xFu;
+        if (((s >> 28) & 0xFu) <= g && (b == b0 || b == 0u)) return 0;
     }
     return 1;
 }
@@ -2040,9 +2042,10 @@ static int group_overrun(unsigned int s0, unsigned int g)
  * groups back to back, 80 ms apart (HZ_TYPE again_hz_type), and never
  * clears the long RAM itself. After each group but the last: wait until
  * hz_cnt (0x15 bits 31..28) has counted it, 2 ms for the last bundle's
- * long-RAM transfer (~0.2 ms), report, ACL clear (~0.1 ms), then check
+ * long-RAM transfer (~0.2 ms), filter (~50 ms), ACL clear (~0.1 ms), check
  * that the next group had not yet written its first bundle (80 ms gap +
- * one bundle); if it had, two groups are mixed: GRP ERR, stop. After the
+ * one bundle; if it had, two groups are mixed: GRP ERR, stop), then print
+ * while the next group accumulates. After the
  * last group: TOTAL_TEST_END, then (with a report) TXM/RXM off, report.
  * accumulate() (STT) is run_groups(1, 0). Returns 1 when all went well. */
 static int run_groups(unsigned int groups, void (*report)(unsigned int g, unsigned int n))
@@ -2069,8 +2072,8 @@ static int run_groups(unsigned int groups, void (*report)(unsigned int g, unsign
             usleep(100);
         }
         usleep(2000);
-        st = bp_read(BND_TEST_STATUS_CS) & 0x0FFF0000u;
-        report(g, groups);
+        st = (bp_read(BND_TEST_STATUS_CS) >> 24) & 0xFu;
+        rx_filter_run();
         acc_clear();
         usleep(200);
         if (group_overrun(st, g)) {
@@ -2078,6 +2081,7 @@ static int run_groups(unsigned int groups, void (*report)(unsigned int g, unsign
             rsPutnPort0("\n\rGRP ERR\n");
             return 0;
         }
+        if (report) report(g, groups);
     }
     while (bp_read(TOTAL_TEST_END_CS) != 1u) {
         if ((alt_u32)(started - accumulation_timer_snap()) >= 1000000000u) goto timeout;

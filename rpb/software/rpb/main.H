@@ -43,11 +43,11 @@
 
 //260502 #define MAX_DBGARG			10
 #define MAX_DBGARG			100
-#define MAX_DBGSTR			1000 // 55
+#define MAX_DBGSTR			256	// 261213: was 1000; every index into these buffers is 8-bit (alt_u8 / unsigned char), so only 0..255 was ever used
 #define DBG_LINE			128	// 261213: local print buffers (were MAX_DBGSTR = 1000 B of stack each)
 
 
-#define MAX_TXMSTR			1000 //m 14
+#define MAX_TXMSTR			256	// 261213: was 1000; 8-bit index (string_cnt, alt_u8 i), see MAX_DBGSTR
 
 #define H					0x48	//ASCII CODE value
 #define L					0x4c	//ASCII CODE value
@@ -123,7 +123,7 @@
 
 #define BD_RESET_CS	0xDEAD // board reset
 
-#define HIST_SCAN_FIRST_BIN 20u	/* bins 0..19 excluded */
+#define HIST_SCAN_FIRST_BIN 21u	/* bins 0..20 (0-20 m) excluded */
 #define HIST_SCAN_LAST_BIN 14999u
 
 // Variables...
