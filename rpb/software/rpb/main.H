@@ -123,7 +123,13 @@
 
 #define BD_RESET_CS	0xDEAD // board reset
 
-#define HIST_SCAN_FIRST_BIN 21u	/* bins 0..20 (0-20 m) excluded */
+/* 261213: bins 0..23 (0-23 m) excluded. Bins 21..23 hold the laser-fire
+ * leak (0x19..0x23 counts in 1500 pulses at 40 dB, bin 24 drops to ~4).
+ * With the scan from bin 21 (c9c3523) every LAS at 40 and 62 dB reported
+ * it as R1 = 22.7 m, taking one of the 3|5 target slots. Targets nearer
+ * than 24 m are not measured. To scan nearer, the leak has to be fixed
+ * at the source (TXM/RXM optics or the RXM blanking) first. */
+#define HIST_SCAN_FIRST_BIN 24u
 #define HIST_SCAN_LAST_BIN 14999u
 
 // Variables...

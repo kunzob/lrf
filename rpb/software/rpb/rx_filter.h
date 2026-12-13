@@ -25,7 +25,7 @@
 #ifndef RX_FILTER_H
 #define RX_FILTER_H
 
-#define RXF_FIRST_BIN		HIST_SCAN_FIRST_BIN	/* bins 0..20 excluded */
+#define RXF_FIRST_BIN		HIST_SCAN_FIRST_BIN	/* bins 0..23 excluded (laser-fire leak, see main.H) */
 #define RXF_LAST_BIN		HIST_SCAN_LAST_BIN	/* last bin in long RAM */
 #define RXF_W				4u		/* boxcar width in bins: one per TDC phase */
 #define RXF_BLK				128u	/* bins per noise block */
