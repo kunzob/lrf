@@ -539,14 +539,13 @@ void cnt_read(void)
 	
 	unsigned int	data, data_a, data_b;
 	unsigned int	offset_adc, offset_cnt;
-	unsigned int	min_cnt;
 	
 	unsigned char	out_str[DBG_LINE];
 
 //	DEBUG_CONTEXT *pDbg = (DEBUG_CONTEXT *)&debug_st;
     rsPutnPort0("\n") ;
 	
-	min_cnt = (debug_st.argc > 1) ? str32hex(debug_st.argv[1]) : 0u; // CNT [hex floor]; default lists every non-zero bin
+	/* 261213: no count floor (argument removed): every non-zero bin is listed */
 
 	offset_adc = bp_read(OFFSET_ADC_CS) ; 
 	offset_cnt = bp_read(OFFSET_CNT_CS) ; 
@@ -560,21 +559,21 @@ void cnt_read(void)
 		data_a = 0xffff & data;
 		data_b = 0xffff & (data >> 16);
 		if (offset_adc == 0xa) {
-			if (data_b > min_cnt) {
+			if (data_b != 0u) {
 			sprintf(out_str, "\n\r %d, %04X ", i*2+j, data_b) ;
 			rsPutnPort0(out_str) ;
 			}
-			if (data_a > min_cnt) {
+			if (data_a != 0u) {
 			sprintf(out_str, "\n\r %d, %04X ", i*2+1+j, data_a) ;
 			rsPutnPort0(out_str) ;
 			}
 		}
 		else if (offset_adc == 0xd) {
-			if (data_b > min_cnt) {
+			if (data_b != 0u) {
 			sprintf(out_str, "\n\r %d, %04X ", i*2-j, data_b) ;
 			rsPutnPort0(out_str) ;
 			}
-			if (data_a > min_cnt) {
+			if (data_a != 0u) {
 			sprintf(out_str, "\n\r %d, %04X ", i*2+1-j, data_a) ;
 			rsPutnPort0(out_str) ;
 			}
