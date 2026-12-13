@@ -2,15 +2,26 @@
 	rx_filter.c  -  RX histogram noise filter / target detector
 
 	See rx_filter.h for the method. Memory is tight, so nothing keeps the
-	histogram: the long RAM is read three times (noise pass 1 and 2 per
-	block, detection), the 4-bin boxcar in registers. One threshold per
-	128-bin block is kept (rxf_tb). All math is 32-bit integer; values
-	marked _q8 are x256 fixed point.
+	histogram or a threshold table: the long RAM is read twice (noise per
+	block, one block ahead of the detection; a lane is read a third time
+	only when it holds a bin above its clip level), the 4-bin boxcar in
+	registers. All math is 32-bit integer; values marked _q8 are x256
+	fixed point.
 ------------------------------------------------------------------------------*/
 #include "main.H"
 #include "rx_filter.h"
 
 extern alt_32 usec_timer_snap(void);
+
+#if (RXF_FIRST_BIN % 4u) != 0u || ((RXF_LAST_BIN + 1u) % 4u) != 0u || (RXF_BLK % 4u) != 0u
+#error rx_filter: the scan must hold whole groups of 4 bins (one per lane)
+#endif
+#if RXF_W != 4u
+#error rx_filter: the boxcar is 4 registers
+#endif
+
+#define RXF_HIT_SUM		1u		/* 4-bin sum >= T4 */
+#define RXF_HIT_BIN		2u		/* a bin in the window >= its lane threshold T1 */
 
 typedef struct {
 	unsigned int bin;		/* boxcar position: window = bin-1 .. bin+2 */
@@ -18,15 +29,15 @@ typedef struct {
 	unsigned int left;		/* sum one bin nearer */
 	unsigned int right;		/* sum one bin farther */
 	unsigned int peak;		/* highest single bin inside the boxcar */
+	unsigned int hit;		/* RXF_HIT_* that fired while it was the candidate */
 } rxf_target;
 
 typedef struct {
-	unsigned int n;			/* bins in the block (inside the window) */
-	unsigned int mu0_q8;	/* plain mean */
-	unsigned int clip;		/* pass 2 keeps bins <= clip */
-	unsigned int kept;		/* bins kept by pass 2 */
-	unsigned int mu_q8;		/* noise mean per bin */
-	unsigned int t;			/* threshold on the W-bin sum */
+	unsigned int mu_q8[4];	/* clipped noise mean per lane (bin mod 4) */
+	unsigned int kept[4];	/* bins kept per lane */
+	unsigned int mw_q8;		/* expected 4-bin sum = sum of the lane means */
+	unsigned int t4;		/* threshold on the 4-bin sum */
+	unsigned int t1[4];		/* threshold per single bin, per lane */
 } rxf_blk;
 
 static unsigned int rxf_alpha_x10 = RXF_ALPHA_X10_DEF;
@@ -34,14 +45,14 @@ static unsigned int rxf_beta      = RXF_BETA_DEF;
 static unsigned int rxf_targets   = RXF_TARGETS_DEF;
 
 #define RXF_NBLK	(RXF_LAST_BIN / RXF_BLK + 1u)
-static alt_u16 rxf_tb[RXF_NBLK];				/* threshold per block */
 static rxf_target rxf_res[RXF_MAX_TARGETS];		/* last result, near to far */
-static unsigned int rxf_a_q8;					/* alpha in q8, set by rxf_noise_all() */
 static unsigned int rxf_res_n;
+static unsigned int rxf_a_q8;					/* alpha in q8, set by rxf_detect() */
 
 /* The long RAM is read directly (as bp_read does), one word = bins 2w
  * (upper half) and 2w+1 (lower half). The Nios II/e takes ~6 clocks an
- * instruction, so the hot loops take two bins per read. */
+ * instruction, so the hot loops take 4 bins (2 words, one bin per lane)
+ * per turn. */
 #define RXF_WORD(w)	IORD(NP_0_BASE, DP_ACCU_ADD_CS + (w))
 
 static unsigned int rxf_bin(unsigned int b)
@@ -50,9 +61,10 @@ static unsigned int rxf_bin(unsigned int b)
 	return (b & 1u) ? (d & 0xffffu) : (d >> 16);
 }
 
-static unsigned int isqrt32(unsigned int v)
+/* integer sqrt of v < 4 * top (top = a power of 4) */
+static unsigned int isqrt32(unsigned int v, unsigned int top)
 {
-	unsigned int r = 0u, bit = 1u << 30;
+	unsigned int r = 0u, bit = top;
 
 	while (bit > v) bit >>= 2;
 	while (bit) {
@@ -63,112 +75,170 @@ static unsigned int isqrt32(unsigned int v)
 	return r;
 }
 
-/* sqrt of a q8 value, result in q8 (exact below 2^24, else coarse) */
+/* sqrt of a q8 value, result in q8 to 1/32 (noise means up to ~1000
+ * counts per bin take 9..12 steps), coarser above 2^22 */
 static unsigned int sqrt_q8(unsigned int x_q8)
 {
-	return (x_q8 < 0x1000000u) ? isqrt32(x_q8 << 8) : (isqrt32(x_q8) << 4);
+	return (x_q8 < 0x400000u) ? (isqrt32(x_q8 << 2, 1u << 22) << 3) : (isqrt32(x_q8, 1u << 30) << 4);
 }
 
-/* sum / n in q8, one division while sum < 2^24 */
+/* sum / n in q8; a full lane of a block (32 bins) needs no division */
 static unsigned int mean_q8(unsigned int sum, unsigned int n)
 {
+	if (n == RXF_BLK / 4u) return sum << 3;
 	if (n == 0u) return 0u;
-	if (sum < 0x1000000u) return (n == RXF_BLK) ? (sum << 8) / RXF_BLK : (sum << 8) / n;	/* full block: no division */
+	if (sum < 0x1000000u) return (sum << 8) / n;
 	return (sum / n) * 256u + ((sum % n) * 256u) / n;
 }
 
-/* ---- 1..3: noise per block and threshold ---------------------------- */
-
-/* Sum of the bins lo..hi that are <= clip; *kept = how many. */
-static unsigned int rxf_sum(unsigned int lo, unsigned int hi, unsigned int clip, unsigned int *kept)
+/* T = mean + alpha*sd + beta, rounded up, in counts (1..0xffff) */
+static unsigned int rxf_thr(unsigned int m_q8, unsigned int sd_q8)
 {
-	unsigned int w, d, v, sum = 0u, k = 0u;
+	unsigned int t = (m_q8 + ((rxf_a_q8 * sd_q8) >> 8) + 255u) / 256u + rxf_beta;
 
-	if (lo & 1u) { v = rxf_bin(lo); if (v <= clip) { sum += v; k++; } lo++; }
-	if (lo <= hi && !(hi & 1u)) { v = rxf_bin(hi); if (v <= clip) { sum += v; k++; } hi--; }
-	if (lo < hi) {
-		for (w = lo >> 1; w <= (hi >> 1); w++) {
-			d = RXF_WORD(w);
-			v = d >> 16;     if (v <= clip) { sum += v; k++; }
-			v = d & 0xffffu; if (v <= clip) { sum += v; k++; }
-		}
-	}
-	*kept = k;
-	return sum;
+	if (t == 0u) t = 1u;
+	return (t > 0xffffu) ? 0xffffu : t;
 }
 
-/* Block k: plain mean, then the mean of the bins <= mean + 3 sd + 1
- * (signal excluded), then T = W*mu + alpha*sqrt(W*mu) + beta. */
+/* ---- 1, 3: noise per block and lane, thresholds ---------------------- */
+
+/* One lane l (bins lo+l, lo+l+4, .. <= hi) of a block: plain mean from
+ * pass 1 (s, n bins, highest bin mx), then, only if a bin is above
+ * mean + 3 sd + 1, the mean of the bins at or below that (signal
+ * excluded). Returns the mean (q8); *sd = its sqrt, *kept = bins used. */
+static unsigned int rxf_lane(unsigned int lo, unsigned int hi, unsigned int l, unsigned int s,
+                             unsigned int mx, unsigned int n, unsigned int *sd, unsigned int *kept)
+{
+	unsigned int mu = mean_q8(s, n), clip, b, v, ks = 0u, kc = 0u;
+
+	*sd = sqrt_q8(mu);
+	*kept = n;
+	clip = (mu + RXF_CLIP_SIGMA * *sd + 255u) / 256u + 1u;
+	if (mx <= clip) return mu;
+	for (b = lo + l; b <= hi; b += 4u) {
+		v = rxf_bin(b);
+		if (v <= clip) { ks += v; kc++; }
+	}
+	*kept = kc;
+	if (kc == 0u) return mu;
+	mu = mean_q8(ks, kc);
+	*sd = sqrt_q8(mu);
+	return mu;
+}
+
+/* Block k: lane means and the thresholds
+ *   T1 (one bin)    = lane mean + alpha*sqrt(lane mean) + beta
+ *   T4 (4-bin sum)  = MW + alpha*sqrt(MW) + beta,  MW = sum of the 4 lane means
+ * The four TDC phases give bins of unequal width, so each lane has its
+ * own noise level; a 4-bin window holds one bin of each. */
 static void rxf_block(unsigned int k, rxf_blk *o)
 {
-	unsigned int lo = k * RXF_BLK, hi = lo + RXF_BLK - 1u, s, kept, sd, mw, sw;
+	unsigned int lo = k * RXF_BLK, hi = lo + RXF_BLK - 1u, w, d, v, n, l, sd;
+	unsigned int s0 = 0u, s1 = 0u, s2 = 0u, s3 = 0u, m0 = 0u, m1 = 0u, m2 = 0u, m3 = 0u;
+	unsigned int s[4], m[4];
 
 	if (lo < RXF_FIRST_BIN) lo = RXF_FIRST_BIN;
 	if (hi > RXF_LAST_BIN) hi = RXF_LAST_BIN;
-	o->n = (hi >= lo) ? hi - lo + 1u : 0u;
-	if (o->n == 0u) { o->mu0_q8 = o->clip = o->kept = o->mu_q8 = 0u; o->t = 0xffffu; return; }
-
-	s = rxf_sum(lo, hi, 0xffffffffu, &kept);
-	o->mu0_q8 = mean_q8(s, o->n);
-	sd = sqrt_q8(o->mu0_q8);
-	o->clip = (o->mu0_q8 + RXF_CLIP_SIGMA * sd + 255u) / 256u + 1u;
-	s = rxf_sum(lo, hi, o->clip, &kept);
-	o->kept = kept;
-	o->mu_q8 = kept ? mean_q8(s, kept) : o->mu0_q8;
-
-	mw = RXF_W * o->mu_q8;
-	sw = sqrt_q8(mw);
-	o->t = (mw + ((rxf_a_q8 * sw) >> 8) + 255u) / 256u + rxf_beta;
-	if (o->t == 0u) o->t = 1u;
-	if (o->t > 0xffffu) o->t = 0xffffu;
+	o->mw_q8 = 0u;
+	if (hi < lo) {
+		for (l = 0u; l < 4u; l++) { o->mu_q8[l] = o->kept[l] = 0u; o->t1[l] = 0xffffu; }
+		o->t4 = 0xffffu;
+		return;
+	}
+	n = (hi - lo + 1u) >> 2;					/* bins per lane */
+	for (w = lo >> 1; w < (hi >> 1); w += 2u) {	/* lo is a lane-0 bin: word w = lanes 0,1 */
+		d = RXF_WORD(w);
+		v = d >> 16;     s0 += v; if (v > m0) m0 = v;
+		v = d & 0xffffu; s1 += v; if (v > m1) m1 = v;
+		d = RXF_WORD(w + 1u);
+		v = d >> 16;     s2 += v; if (v > m2) m2 = v;
+		v = d & 0xffffu; s3 += v; if (v > m3) m3 = v;
+	}
+	s[0] = s0; s[1] = s1; s[2] = s2; s[3] = s3;
+	m[0] = m0; m[1] = m1; m[2] = m2; m[3] = m3;
+	for (l = 0u; l < 4u; l++) {
+		o->mu_q8[l] = rxf_lane(lo, hi, l, s[l], m[l], n, &sd, &o->kept[l]);
+		o->t1[l] = rxf_thr(o->mu_q8[l], sd);
+		o->mw_q8 += o->mu_q8[l];
+	}
+	o->t4 = rxf_thr(o->mw_q8, sqrt_q8(o->mw_q8));
 }
 
-static void rxf_noise_all(void)
+/* Thresholds of block k: t[0] = T4, t[1..4] = T1 of lanes 0..3; all 0
+ * for a block outside the scan (k = -1 or past the end). */
+static void __attribute__((noinline)) rxf_thr_blk(unsigned int k, unsigned int *t)
 {
-	unsigned int k;
-	rxf_blk b;
+	rxf_blk o;
+	unsigned int l;
 
-	rxf_a_q8 = (rxf_alpha_x10 * 256u + 5u) / 10u;
-	for (k = 0u; k < RXF_NBLK; k++) {
-		rxf_block(k, &b);
-		rxf_tb[k] = (alt_u16)b.t;
+	if (k >= RXF_NBLK) { for (l = 0u; l < 5u; l++) t[l] = 0u; return; }
+	rxf_block(k, &o);
+	t[0] = o.t4;
+	for (l = 0u; l < 4u; l++) t[l + 1u] = o.t1[l];
+}
+
+/* The thresholds in use for block k: each the highest of blocks k-1, k
+ * and k+1 (tw[0..2]), so a point near a block edge where the noise steps
+ * up is not judged by the quieter block. */
+static void rxf_thr_use(unsigned int tw[3][5], unsigned int *t)
+{
+	unsigned int i, x;
+
+	for (i = 0u; i < 5u; i++) {
+		x = tw[0][i];
+		if (tw[1][i] > x) x = tw[1][i];
+		if (tw[2][i] > x) x = tw[2][i];
+		t[i] = x;
 	}
 }
 
-/* Threshold at block k: the highest of k and its two neighbours, so a
- * point near a block edge where the noise steps up is not judged by the
- * quieter block. */
-static unsigned int rxf_tmax(unsigned int k)
-{
-	unsigned int t = rxf_tb[k];
-
-	if (k > 0u && rxf_tb[k - 1u] > t) t = rxf_tb[k - 1u];
-	if (k + 1u < RXF_NBLK && rxf_tb[k + 1u] > t) t = rxf_tb[k + 1u];
-	return t;
-}
-
-/* ---- 4: nearest targets above T ------------------------------------ *
+/* ---- 4: nearest targets ---------------------------------------------- *
+ * A position is "above" when its 4-bin sum reaches T4 or one of its 4
+ * bins reaches its lane threshold T1 (a weak return fills a single bin).
  * A candidate moves to any higher sum found within RXF_MIN_SEP bins of
- * its current peak. Past that distance a new target starts only if the
- * sum went below T in between or is rising again; a falling tail of one
- * strong return is not a second target. */
+ * its current peak (while above). Past that distance a new target starts
+ * only if it fell below in between or the sum is rising again; a falling
+ * tail of one strong return is not a second target. */
 typedef struct {
 	rxf_target *out;
 	rxf_target cand;
-	unsigned int t, max, n, have, below, need_right, prev, blk;
+	unsigned int max, n, have, below, need_right, prev;
+	unsigned int t4;		/* T4 in use */
+	unsigned int hb;		/* newest bin of the last position that holds a bin hit */
 } rxf_det;
 
-/* One boxcar position c with sum s (pk = highest bin in the boxcar).
- * Returns 1 when `max` targets are found. */
-static int rxf_step(rxf_det *d, unsigned int c, unsigned int s, unsigned int pk)
+/* Highest bin of the window of position c (bins c-1 .. c+2), read again
+ * from the long RAM: only needed when a candidate is taken. */
+static unsigned int rxf_peak(unsigned int c)
 {
+	unsigned int b, v, pk = 0u;
+
+	for (b = c - 1u; b <= c + 2u; b++) {
+		v = rxf_bin(b);
+		if (v > pk) pk = v;
+	}
+	return pk;
+}
+
+/* Position c = b-2 (newest bin b) with sum s, prev = sum of position c-1.
+ * Called only when the position is above or a candidate is open.
+ * Returns 1 when `max` targets are found. */
+static int __attribute__((noinline)) rxf_step(rxf_det *d, unsigned int b, unsigned int s, unsigned int prev)
+{
+	unsigned int c = b - 2u;
+	unsigned int f = ((s >= d->t4) ? RXF_HIT_SUM : 0u) | ((b <= d->hb) ? RXF_HIT_BIN : 0u);
+
+	if (!d->have) d->prev = prev;
 	if (d->need_right) { d->cand.right = s; d->need_right = 0u; }
 
 	if (d->have) {
 		if (c - d->cand.bin <= RXF_MIN_SEP) {
-			if (s < d->t) d->below = 1u;
-			else if (s > d->cand.sum) goto take;
-		} else if (s < d->t) {
+			if (!f) d->below = 1u;
+			else {
+				d->cand.hit |= f;
+				if (s > d->cand.sum) { f = d->cand.hit; goto take; }
+			}
+		} else if (!f) {
 			d->out[d->n++] = d->cand; d->have = 0u;
 			if (d->n == d->max) return 1;
 		} else if (d->below || s > d->prev) {
@@ -176,67 +246,87 @@ static int rxf_step(rxf_det *d, unsigned int c, unsigned int s, unsigned int pk)
 			if (d->n == d->max) return 1;
 			goto take;
 		}
-	} else if (s >= d->t) goto take;
+	} else if (f) goto take;
 	d->prev = s;
 	return 0;
 take:
-	d->cand.bin = c; d->cand.sum = s; d->cand.left = d->prev; d->cand.right = s; d->cand.peak = pk;
+	d->cand.bin = c; d->cand.sum = s; d->cand.left = d->prev; d->cand.right = s;
+	d->cand.peak = rxf_peak(c); d->cand.hit = f;
 	d->have = 1u; d->below = 0u; d->need_right = 1u;
 	d->prev = s;
 	return 0;
 }
 
-#if RXF_W != 4u
-#error rxf_detect: the boxcar is 4 registers
-#endif
-static unsigned int rxf_max2(unsigned int a, unsigned int b) { return (a > b) ? a : b; }
-
-/* Threshold for position c (its block, see rxf_tmax). */
-#define RXF_T(c)																\
-	do { if (((c) >> 7) != dt.blk) { dt.blk = (c) >> 7; dt.t = rxf_tmax(dt.blk); } } while (0)
-
-/* One bin v: shift it into the boxcar r0 (newest) .. r3, then test
- * position c (window c-1 .. c+2). Noise bins with no open candidate cost
- * ~10 instructions. */
-#define RXF_BIN(v, c)															\
+/* One bin v (bin number bb, lane threshold tl, p = the same lane's bin 4
+ * bins back, which leaves the boxcar): single-bin test, new 4-bin sum,
+ * then position bb-2 (window bb-3 .. bb). Bin bb lies in the windows of
+ * the positions whose newest bin is bb .. bb+3, so a bin hit marks them
+ * (hb). With no candidate open and nothing above, a bin costs ~11
+ * instructions and no call; tf is T4, or 0 while a candidate is open so
+ * that every position goes to rxf_step. A position uses T4 of the block
+ * of its newest bin. */
+#define RXF_LANE(v, bb, tl, p)													\
 	do {																		\
-		s = s + (v) - r3; r3 = r2; r2 = r1; r1 = r0; r0 = (v);					\
-		if (s < dt.t && !dt.have) dt.prev = s;									\
-		else if (rxf_step(&dt, (c), s,											\
-		         rxf_max2(rxf_max2(r0, r1), rxf_max2(r2, r3)))) return dt.n;	\
+		if ((v) >= (tl)) hb = (bb) + 3u;										\
+		s2 = s + (v) - (p); (p) = (v);											\
+		if (s2 >= tf || (bb) <= hb) {											\
+			dt.hb = hb;															\
+			if (rxf_step(&dt, (bb), s2, s)) return dt.n;						\
+			tf = dt.have ? 0u : dt.t4;											\
+		}																		\
+		s = s2;																	\
 	} while (0)
 
+/* Noise and thresholds are worked out block by block just ahead of the
+ * detection (blocks k-1, k, k+1 kept), so no table is stored. */
 static unsigned int rxf_detect(rxf_target *out, unsigned int max)
 {
-	unsigned int b, x, v, s = 0u, r0 = 0u, r1 = 0u, r2 = 0u, r3 = 0u;
+	unsigned int b, x, v, k, s = 0u, s2, tf, hb = 0u;
+	unsigned int p0 = 0u, p1 = 0u, p2 = 0u, p3 = 0u;
+	unsigned int tw[3][5], t[5];
 	rxf_det dt;
 
 	if (max == 0u) return 0u;
+	rxf_a_q8 = (rxf_alpha_x10 * 256u + 5u) / 10u;
 	dt.out = out; dt.max = max;
 	dt.n = dt.have = dt.below = dt.need_right = dt.prev = 0u;
-	dt.blk = 0xffffffffu; dt.t = 0xffffu;
 
-	/* bins FIRST .. FIRST+2 only fill the boxcar */
-	for (b = RXF_FIRST_BIN; b < RXF_FIRST_BIN + RXF_W - 1u; b++) {
-		v = rxf_bin(b);
-		s += v; r3 = r2; r2 = r1; r1 = r0; r0 = v;
-	}
-	/* single bins up to the next even bin, then two bins per word */
-	for (; b & 1u; b++) {
-		v = rxf_bin(b);
-		RXF_T(b - 2u);
-		RXF_BIN(v, b - 2u);
-	}
-	for (; b < RXF_LAST_BIN; b += 2u) {
+	k = RXF_FIRST_BIN / RXF_BLK;
+	rxf_thr_blk(k - 1u, tw[0]);
+	rxf_thr_blk(k, tw[1]);
+	rxf_thr_blk(k + 1u, tw[2]);
+	rxf_thr_use(tw, t);
+	dt.t4 = t[0];
+
+	/* bins FIRST .. FIRST+2 only fill the boxcar (lanes 0..2); FIRST+3
+	 * is the first full window (position FIRST+1) */
+	x = RXF_WORD(RXF_FIRST_BIN >> 1);
+	p0 = x >> 16; p1 = x & 0xffffu;
+	x = RXF_WORD((RXF_FIRST_BIN >> 1) + 1u);
+	p2 = x >> 16; v = x & 0xffffu;
+	if (p0 >= t[1]) hb = RXF_FIRST_BIN + 3u;
+	if (p1 >= t[2]) hb = RXF_FIRST_BIN + 4u;
+	if (p2 >= t[3]) hb = RXF_FIRST_BIN + 5u;
+	s = p0 + p1 + p2;
+	tf = t[0];
+	RXF_LANE(v, RXF_FIRST_BIN + 3u, t[4], p3);
+
+	/* then 4 bins (lanes 0..3) per turn */
+	for (b = RXF_FIRST_BIN + 4u; b < RXF_LAST_BIN; b += 4u) {
+		if ((b >> 7) != k) {				/* next block */
+			k = b >> 7;
+			memcpy(tw[0], tw[1], sizeof(tw[0]) * 2u);
+			rxf_thr_blk(k + 1u, tw[2]);
+			rxf_thr_use(tw, t);
+			dt.t4 = t[0];
+			if (!dt.have) tf = t[0];
+		}
 		x = RXF_WORD(b >> 1);
-		RXF_T(b - 2u);
-		v = x >> 16;     RXF_BIN(v, b - 2u);
-		v = x & 0xffffu; RXF_BIN(v, b - 1u);
-	}
-	if (b == RXF_LAST_BIN) {
-		v = rxf_bin(b);
-		RXF_T(b - 2u);
-		RXF_BIN(v, b - 2u);
+		v = x >> 16;     RXF_LANE(v, b, t[1], p0);
+		v = x & 0xffffu; RXF_LANE(v, b + 1u, t[2], p1);
+		x = RXF_WORD((b >> 1) + 1u);
+		v = x >> 16;     RXF_LANE(v, b + 2u, t[3], p2);
+		v = x & 0xffffu; RXF_LANE(v, b + 3u, t[4], p3);
 	}
 	if (dt.have) out[dt.n++] = dt.cand;
 	return dt.n;
@@ -267,7 +357,6 @@ static void rxf_put_q8(char *dst, unsigned int q8)
  * prints while the next group accumulates. */
 void rx_filter_run(void)
 {
-	rxf_noise_all();
 	rxf_res_n = rxf_detect(rxf_res, rxf_targets);
 }
 
@@ -319,7 +408,7 @@ static int rxf_dec(const unsigned char *s, unsigned int max, unsigned int *v)
 }
 
 /* RXF                       print the settings
- * RXF <a x10> <b> <targets> set them, decimal: RXF 50 4 3 = alpha 5.0,
+ * RXF <a x10> <b> <targets> set them, decimal: RXF 45 4 3 = alpha 4.5,
  *                           beta 4, nearest 3. targets is 3 or 5.      */
 void rx_cmd_params(void)
 {
@@ -343,20 +432,39 @@ void rx_cmd_params(void)
 	rsPutnPort0((alt_u8 *)line);
 }
 
+/* One RXD candidate line: the noise mean per bin of its block, the 4-bin
+ * threshold used, and which test fired (HIT:S 4-bin sum, B single bin,
+ * SB both). Own frame, so RXD's stack stays small while it filters. */
+static void __attribute__((noinline)) rxf_dbg_line(unsigned int i, const rxf_target *tg)
+{
+	static const char *const hit[4] = { "-", "S", "B", "SB" };
+	rxf_blk bk;
+	unsigned int dm, k, tw[3][5], t[5];
+	char a[12], line[96];
+
+	dm = rxf_range_dm(tg);
+	k = (tg->bin + 2u) / RXF_BLK;			/* block of the newest bin */
+	rxf_block(k, &bk);
+	rxf_thr_blk(k - 1u, tw[0]); rxf_thr_blk(k, tw[1]); rxf_thr_blk(k + 1u, tw[2]);
+	rxf_thr_use(tw, t);
+	rxf_put_q8(a, bk.mw_q8 >> 2);
+	sprintf(line, "\r%c%2u BIN:%u R:%u.%u S:%u L:%u R:%u PK:%X MU:%s T:%u HIT:%s\n",
+	        (i < rxf_targets) ? '*' : ' ', i + 1u, tg->bin, dm / 10u, dm % 10u,
+	        tg->sum, tg->left, tg->right, tg->peak, a, t[0], hit[tg->hit & 3u]);
+	rsPutnPort0((alt_u8 *)line);
+}
+
 /* RXD: detector internals on the histogram as it is (no power change).
  * Line 1: settings, candidates, filter time. Line 2: mean per bin for
- * each position in a group of 4 bins (TDC phase balance). Then every
- * candidate with the noise mean of its block and the threshold used. */
+ * each lane (TDC phase balance). Then every candidate (rxf_dbg_line). */
 void rx_cmd_debug(void)
 {
 	rxf_target tg[RXF_MAX_CAND];
-	rxf_blk bk;
-	unsigned int n, i, dm, w, d, ln[4], nn[4];
+	unsigned int n, i, w, d, ln[4], nn[4];
 	alt_u32 t0, us;
 	char a[4][12], line[96];
 
 	t0 = (alt_u32)usec_timer_snap();		/* 50 MHz, counts down */
-	rxf_noise_all();
 	n = rxf_detect(tg, RXF_MAX_CAND);
 	us = (t0 - (alt_u32)usec_timer_snap()) / 50u;	/* filter time; LAS <rate> needs it well below 80 ms */
 
@@ -375,13 +483,5 @@ void rx_cmd_debug(void)
 	sprintf(line, "\rLANE 4n:%s 4n+1:%s 4n+2:%s 4n+3:%s\n", a[0], a[1], a[2], a[3]);
 	rsPutnPort0((alt_u8 *)line);
 
-	for (i = 0u; i < n; i++) {
-		dm = rxf_range_dm(&tg[i]);
-		rxf_block(tg[i].bin / RXF_BLK, &bk);
-		rxf_put_q8(a[0], bk.mu_q8);
-		sprintf(line, "\r%c%2u BIN:%u R:%u.%u S:%u L:%u R:%u PK:%X MU:%s T:%u\n",
-		        (i < rxf_targets) ? '*' : ' ', i + 1u, tg[i].bin, dm / 10u, dm % 10u,
-		        tg[i].sum, tg[i].left, tg[i].right, tg[i].peak, a[0], rxf_tmax(tg[i].bin / RXF_BLK));
-		rsPutnPort0((alt_u8 *)line);
-	}
+	for (i = 0u; i < n; i++) rxf_dbg_line(i, &tg[i]);
 }

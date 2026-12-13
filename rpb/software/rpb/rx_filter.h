@@ -14,11 +14,18 @@
 	this cancels. The noise level changes with range (near zone quiet,
 	hump at 0.5..1 km), so it is measured per block.
 
+	261213b: at 62 dB a return fills a single bin (7374: 158 counts on a
+	lane with noise ~82), which the 4-bin sum dilutes with 3 noise bins. A
+	second test compares each bin with the noise of its own lane in its
+	block; a position is above when either test passes. alpha 4.5.
+
 	Steps (rx_filter.c):
-	  1. per block: noise mean, clipped (targets excluded)
+	  1. per block and lane (bin mod 4): noise mean, clipped (targets excluded)
 	  2. W-bin running sum (boxcar)
-	  3. per block: T = W*mean + alpha*sqrt(W*mean) + beta (integer math);
-	     a point uses the highest T of its block and the two neighbours
+	  3. per block: T4 = MW + alpha*sqrt(MW) + beta on the sum (MW = sum of
+	     the 4 lane means), T1 = m + alpha*sqrt(m) + beta per bin (m = its
+	     lane mean); each the highest of its block and the two neighbours.
+	     A position is above if its sum >= T4 or one of its bins >= T1.
 	  4. local peaks above T, min separation RXF_MIN_SEP, nearest first
 	  5. sub-bin range by 3-point parabolic interpolation on the sum
 ------------------------------------------------------------------------------*/
@@ -32,10 +39,10 @@
 #define RXF_MIN_SEP			6u		/* min bins between two targets; tune after tests */
 #define RXF_CLIP_SIGMA		3u		/* noise pass 2 drops bins > mean + 3 sd + 1 */
 #define RXF_MAX_TARGETS		5u		/* upper limit of the 3|5 setting */
-#define RXF_MAX_CAND		16u		/* RXD candidate list length */
+#define RXF_MAX_CAND		8u		/* RXD candidate list length (on the stack) */
 
-#define RXF_ALPHA_X10_DEF	50u		/* alpha 5.0 */
-#define RXF_BETA_DEF		4u		/* counts added to T (boxcar-sum units) */
+#define RXF_ALPHA_X10_DEF	45u		/* alpha 4.5 (62 dB bench: 13/20 vs 9/20 at 5.0, no false targets) */
+#define RXF_BETA_DEF		4u		/* counts added to T4 and T1 */
 #define RXF_TARGETS_DEF		3u		/* nearest 3 (or 5) targets */
 
 void rx_measure_report(void);	/* MAX / LAS / STT: rails off, filter, TD/TDC + TN lines */
