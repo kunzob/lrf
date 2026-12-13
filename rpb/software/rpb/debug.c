@@ -2,7 +2,8 @@
 
 static int prepare_single_shot(void);
 static void las_rails_on(void);
-static int las_txm_start(void);
+static int las_txm_start(unsigned int rate);
+static int run_groups(unsigned int groups, void (*report)(unsigned int g, unsigned int n));
 static void rails_on(void);
 extern alt_32 usec_timer_snap(void);
 static void bit_command(unsigned int which);
@@ -849,10 +850,55 @@ static alt_u32 accumulation_timer_snap(void)
 }
 
 
+/* 261213 LAS rates. code = HZ_TYPE (0x11): again_hz_type (groups) << 4 |
+ * bnd_type (bundles of 150 pulses per group); the same code goes into TXM
+ * packet byte A, as LAS (0x1A) and STT always sent. TXH and >LM,Mt send
+ * A = 0..3 instead; 3/5/10 Hz with A = code is not yet bench-checked. */
+static const struct { unsigned int rate, code, groups; } las_rates[] = {
+    { 1u, 0x1Au, 1u }, { 3u, 0x3Au, 3u }, { 5u, 0x55u, 5u }, { 10u, 0xA1u, 10u }
+};
+#define LAS_RATES (sizeof(las_rates) / sizeof(las_rates[0]))
+
+static unsigned int las_rate_slot(unsigned int rate)
+{
+    unsigned int k;
+    for (k = 0u; k < LAS_RATES; ++k) if (las_rates[k].rate == rate) return k;
+    return LAS_RATES;                            /* not a LAS rate */
+}
+
+static alt_32 las_temp;
+static unsigned int las_code;
+
+/* One group's result: T/V once before the first group, then TD/TDC + TN.
+ * The last group comes with TXM/RXM already off, as LAS always did. */
+static void las_report(unsigned int g, unsigned int n)
+{
+    unsigned char text[48];
+    /* 261209: Line 1: measured BME280 temperature (centi-C) and the DAC
+     * code applied for this LAS. */
+    if (g == 1u) {
+        sprintf((char *)text, "\n\rT:%ld V:%04X\n", (long)las_temp, las_code);
+        rsPutnPort0(text);
+    }
+    if (g == n) rx_measure_report();          /* rails off, TD/TDC + TN */
+    else rx_report_lines();                   /* rails stay on for the next group */
+}
+
+/* LAS [1|3|5|10]. No argument = 1 Hz single shot, as before. */
 void lasing_start(void)
 {
     alt_32 temperature;
-    unsigned int code;
+    unsigned int code, rate = 1u;
+
+    if (debug_st.argc > 1) {
+        const unsigned char *p = debug_st.argv[1];
+        rate = 0u;
+        while (*p >= '0' && *p <= '9' && rate < 100u) rate = (rate << 3) + (rate << 1) + (unsigned int)(*p++ - '0');
+        if (debug_st.argc > 2 || *p || las_rate_slot(rate) == LAS_RATES) {
+            rsPutnPort0("\n\rLAS ARG ERR (LAS [1|3|5|10])\n");
+            return;
+        }
+    }
 
     /* 261209 LAS: TXM/RXM on, 5 ms, BME280, compensated code, 5 ms,
      * TXM ready + packet, lase, TXM/RXM off, print T/V and TD/TDC.
@@ -866,17 +912,10 @@ void lasing_start(void)
         return;
     }
     apd_dac_write(code);                      /* + 5 ms */
-    if (!las_txm_start()) return;             /* TXM ERR: rails already off */
-    if (accumulate()) {
-        unsigned char text[48];
-        /* 261209: rails off first (rx_measure_report does the same), so the
-         * print does not keep TXM/RXM on. Line 1: measured BME280
-         * temperature (centi-C) and the DAC code applied for this LAS. */
-        bp_write(PWR_SAVE_CS, 1u);
-        sprintf((char *)text, "\n\rT:%ld V:%04X\n", (long)temperature, code);
-        rsPutnPort0(text);
-        rx_measure_report();                  /* TD/TDC + TN lines */
-    }
+    if (!las_txm_start(rate)) return;         /* TXM ERR: rails already off */
+    las_temp = temperature;
+    las_code = code;
+    (void)run_groups(las_rates[las_rate_slot(rate)].groups, las_report);	/* rate checked above */
 }
 
 void dac_trg(void)
@@ -964,7 +1003,7 @@ void range_conf(void)
 static int prepare_single_shot(void)
 {
     las_rails_on();
-    return las_txm_start();
+    return las_txm_start(1u);
 }
 
 static void las_rails_on(void)
@@ -977,13 +1016,15 @@ static void las_rails_on(void)
     /* 261209: no APD DAC write here; the caller sets the bias. */
 }
 
-static int las_txm_start(void)
+static int las_txm_start(unsigned int rate)
 {
     static const unsigned char packet[] = {
-        0xAA, 0xDD, 0x10, 0x01, 0x1A, 0x00,
+        0xAA, 0xDD, 0x10, 0x01, 0x1A, 0x00,      /* [4] = A: rate code below */
         0x00, 0x00, 0x01, 0x30, 0xBB, 0xCC
     };
-    unsigned int i;
+    unsigned int k = las_rate_slot(rate), code, i;
+
+    code = las_rates[(k == LAS_RATES) ? 0u : k].code;
 
     for (i = 0; i < 1023u; ++i)
         if (bp_read(TXM_UART_ST_CS) == 0x79u) break;
@@ -994,8 +1035,8 @@ static int las_txm_start(void)
     }
 
     waiting(5100);
-    for (i = 0; i < sizeof(packet); ++i) rsPutcPort1(packet[i]);
-    bp_write(HZ_TYPE_CS, 0x1Au);
+    for (i = 0; i < sizeof(packet); ++i) rsPutcPort1((i == 4u) ? (unsigned char)code : packet[i]);
+    bp_write(HZ_TYPE_CS, code);
     waiting(9999);
     return 1;
 }
@@ -1960,12 +2001,56 @@ static int wait_f_ready(void)
 
 static int accumulate(void)
 {
-    alt_u32 started;
     /* 261210 stage 2: TXM configured (packet + HZ_TYPE) -> F_READY high
      * -> TEST_START (F_SHOT_TRG_IN), accumulation starts. TEST_START is
-     * written only here, so LAS and STT are both gated. No F_READY within
+     * written only in run_groups(), so LAS and STT are both gated. No F_READY within
      * the timeout: rails off, RDY ERR, no shot. The rails check is in
      * test_start() (STT); LAS switches the rails on itself. */
+    return run_groups(1u, 0);                 /* 261213: one group, no report */
+}
+
+void test_start(void)
+{
+    /* 261210: STT can be typed with the rails off; LAS cannot. */
+    if (bp_read(PWR_SAVE_CS) != 0x1111u) {
+        rsPutnPort0("\n\rPWR ERR\n");
+        return;
+    }
+    (void)accumulate();
+}
+
+/* Has the next group already put a bundle into the long RAM? s0 = 0x15
+ * read in the gap after group g. In the gap the bundle and pulse counts
+ * (bits 27..16) stand still; when the next group starts they reset and
+ * the pulse count runs, but the long RAM is first written ~0.1 ms after
+ * its first bundle ends, when the bundle count leaves 0 (or, with one
+ * bundle a group, when hz_cnt passes g). Read twice: 0x15 crosses clock
+ * domains. */
+static int group_overrun(unsigned int s0, unsigned int g)
+{
+    unsigned int k, s;
+    for (k = 0u; k < 2u; ++k) {
+        s = bp_read(BND_TEST_STATUS_CS);
+        if (((s >> 28) & 0xFu) <= g &&
+            ((s & 0x0FFF0000u) == s0 || ((s >> 24) & 0xFu) == 0u)) return 0;
+    }
+    return 1;
+}
+
+/* 261213 Group loop for LAS <rate>; later >LM,Mt. The FPGA runs `groups`
+ * groups back to back, 80 ms apart (HZ_TYPE again_hz_type), and never
+ * clears the long RAM itself. After each group but the last: wait until
+ * hz_cnt (0x15 bits 31..28) has counted it, 2 ms for the last bundle's
+ * long-RAM transfer (~0.2 ms), report, ACL clear (~0.1 ms), then check
+ * that the next group had not yet written its first bundle (80 ms gap +
+ * one bundle); if it had, two groups are mixed: GRP ERR, stop. After the
+ * last group: TOTAL_TEST_END, then (with a report) TXM/RXM off, report.
+ * accumulate() (STT) is run_groups(1, 0). Returns 1 when all went well. */
+static int run_groups(unsigned int groups, void (*report)(unsigned int g, unsigned int n))
+{
+    alt_u32 started;
+    unsigned int g, st;
+
     if (!wait_f_ready()) {
         bp_write(PWR_SAVE_CS, 1u);
         rsPutnPort0("\n\rRDY ERR\n");
@@ -1978,24 +2063,37 @@ static int accumulate(void)
         ALTERA_AVALON_TIMER_CONTROL_CONT_MSK | ALTERA_AVALON_TIMER_CONTROL_START_MSK);
     bp_write(TEST_START_CS, 1u);
     started = accumulation_timer_snap();
-    for (;;) {
-        if (bp_read(TOTAL_TEST_END_CS) == 1u) return 1;
-        if ((alt_u32)(started - accumulation_timer_snap()) >= 1000000000u) break;
+
+    for (g = 1u; g < groups; ++g) {
+        while (((bp_read(BND_TEST_STATUS_CS) >> 28) & 0xFu) < g) {
+            if ((alt_u32)(started - accumulation_timer_snap()) >= 1000000000u) goto timeout;
+            usleep(100);
+        }
+        usleep(2000);
+        st = bp_read(BND_TEST_STATUS_CS) & 0x0FFF0000u;
+        report(g, groups);
+        acc_clear();
+        usleep(200);
+        if (group_overrun(st, g)) {
+            bp_write(PWR_SAVE_CS, 1u);
+            rsPutnPort0("\n\rGRP ERR\n");
+            return 0;
+        }
+    }
+    while (bp_read(TOTAL_TEST_END_CS) != 1u) {
+        if ((alt_u32)(started - accumulation_timer_snap()) >= 1000000000u) goto timeout;
         usleep(100);
     }
+    if (report) {                             /* LAS; STT keeps TXM/RXM on */
+        bp_write(PWR_SAVE_CS, 1u);
+        report(groups, groups);
+    }
+    return 1;
+
+timeout:
     bp_write(PWR_SAVE_CS, 1u);
     rsPutnPort0("\n\rAccum ERR\n");
     return 0;
-}
-
-void test_start(void)
-{
-    /* 261210: STT can be typed with the rails off; LAS cannot. */
-    if (bp_read(PWR_SAVE_CS) != 0x1111u) {
-        rsPutnPort0("\n\rPWR ERR\n");
-        return;
-    }
-    (void)accumulate();
 }
 
 void tspi_read(void)

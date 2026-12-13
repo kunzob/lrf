@@ -31,6 +31,7 @@
 #define RXF_TARGETS_DEF		3u		/* nearest 3 (or 5) targets */
 
 void rx_measure_report(void);	/* MAX / LAS / STT: rails off, detect, TD/TDC + TN lines */
+void rx_report_lines(void);		/* LAS <rate> between groups: result lines, no power change */
 void rx_cmd_params(void);		/* RXF [alpha_x10 beta targets] */
 void rx_cmd_debug(void);		/* RXD: noise, threshold, all candidates */
 void rx_raw_dump(void);			/* CNT2: every non-zero bin in the window, no floor */
