@@ -129,7 +129,12 @@
  * it as R1 = 22.7 m, taking one of the 3|5 target slots. Targets nearer
  * than 24 m are not measured. To scan nearer, the leak has to be fixed
  * at the source (TXM/RXM optics or the RXM blanking) first. */
-#define HIST_SCAN_FIRST_BIN 24u
+/* 261213b: first bin 28. On 71d69c1 (single-bin test) the leak tail gave a
+ * false target TD:25, C 8 (LAS 3 test 2 group 2, 40 dB): bin 24/25 still
+ * gets 3..8 counts in 1500 pulses and the near zone is otherwise silent.
+ * Must be a multiple of 4 (one bin per lane). Targets nearer than 28 m
+ * are not reported. */
+#define HIST_SCAN_FIRST_BIN 28u
 #define HIST_SCAN_LAST_BIN 14999u
 
 // Variables...

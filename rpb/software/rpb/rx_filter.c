@@ -48,6 +48,7 @@ static unsigned int rxf_targets   = RXF_TARGETS_DEF;
 static rxf_target rxf_res[RXF_MAX_TARGETS];		/* last result, near to far */
 static unsigned int rxf_res_n;
 static unsigned int rxf_a_q8;					/* alpha in q8, set by rxf_detect() */
+static unsigned int rxf_b1min;					/* threshold minimum (1% of pulses), set by rxf_detect() */
 
 /* The long RAM is read directly (as bp_read does), one word = bins 2w
  * (upper half) and 2w+1 (lower half). The Nios II/e takes ~6 clocks an
@@ -179,7 +180,8 @@ static void __attribute__((noinline)) rxf_thr_blk(unsigned int k, unsigned int *
 
 /* The thresholds in use for block k: each the highest of blocks k-1, k
  * and k+1 (tw[0..2]), so a point near a block edge where the noise steps
- * up is not judged by the quieter block. */
+ * up is not judged by the quieter block. Both are also at least
+ * rxf_b1min (1% of the pulses fired). */
 static void rxf_thr_use(unsigned int tw[3][5], unsigned int *t)
 {
 	unsigned int i, x;
@@ -190,6 +192,7 @@ static void rxf_thr_use(unsigned int tw[3][5], unsigned int *t)
 		if (tw[2][i] > x) x = tw[2][i];
 		t[i] = x;
 	}
+	for (i = 0u; i < 5u; i++) if (t[i] < rxf_b1min) t[i] = rxf_b1min;
 }
 
 /* ---- 4: nearest targets ---------------------------------------------- *
@@ -288,6 +291,15 @@ static unsigned int rxf_detect(rxf_target *out, unsigned int max)
 
 	if (max == 0u) return 0u;
 	rxf_a_q8 = (rxf_alpha_x10 * 256u + 5u) / 10u;
+	/* 261213b: both thresholds (T4 and each lane T1) are at least 1% of the
+	 * pulses fired in this group (HZ_TYPE bits 3..0 = bundles of 150), at
+	 * least 2: 1500 pulses -> 15, 750 -> 8, 150 -> 2. In the near-silent
+	 * zone (about 28..222 m, noise 0..1/bin) T4 and T1 are otherwise only
+	 * ~4..6, so a few stray counts made a target: the leak tail gave R1
+	 * 25.0 m, C 8 on 71d69c1 (LAS 3, 40 dB). Far out the thresholds are
+	 * ~130..360, far above this minimum. */
+	rxf_b1min = ((bp_read(HZ_TYPE_CS) & 0xfu) * 150u + 99u) / 100u;
+	if (rxf_b1min < 2u) rxf_b1min = 2u;
 	dt.out = out; dt.max = max;
 	dt.n = dt.have = dt.below = dt.need_right = dt.prev = 0u;
 

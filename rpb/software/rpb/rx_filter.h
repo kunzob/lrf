@@ -17,7 +17,8 @@
 	261213b: at 62 dB a return fills a single bin (7374: 158 counts on a
 	lane with noise ~82), which the 4-bin sum dilutes with 3 noise bins. A
 	second test compares each bin with the noise of its own lane in its
-	block; a position is above when either test passes. alpha 4.5.
+	block; a position is above when either test passes. alpha 5.0. Both
+	thresholds are at least 1% of the pulses fired (min 2).
 
 	Steps (rx_filter.c):
 	  1. per block and lane (bin mod 4): noise mean, clipped (targets excluded)
@@ -32,7 +33,7 @@
 #ifndef RX_FILTER_H
 #define RX_FILTER_H
 
-#define RXF_FIRST_BIN		HIST_SCAN_FIRST_BIN	/* bins 0..23 excluded (laser-fire leak, see main.H) */
+#define RXF_FIRST_BIN		HIST_SCAN_FIRST_BIN	/* bins 0..27 excluded (laser-fire leak and its tail, see main.H) */
 #define RXF_LAST_BIN		HIST_SCAN_LAST_BIN	/* last bin in long RAM */
 #define RXF_W				4u		/* boxcar width in bins: one per TDC phase */
 #define RXF_BLK				128u	/* bins per noise block */
@@ -41,7 +42,8 @@
 #define RXF_MAX_TARGETS		5u		/* upper limit of the 3|5 setting */
 #define RXF_MAX_CAND		8u		/* RXD candidate list length (on the stack) */
 
-#define RXF_ALPHA_X10_DEF	45u		/* alpha 4.5 (62 dB bench: 13/20 vs 9/20 at 5.0, no false targets) */
+#define RXF_ALPHA_X10_DEF	50u		/* alpha 5.0. a1881f5 bench, 62 dB: 17/20 found (4.5: 18/20); receiver
+									   covered: 0 false in 100 shots (4.5: 2 in 50) */
 #define RXF_BETA_DEF		4u		/* counts added to T4 and T1 */
 #define RXF_TARGETS_DEF		3u		/* nearest 3 (or 5) targets */
 
