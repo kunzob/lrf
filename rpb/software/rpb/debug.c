@@ -180,7 +180,7 @@ void debug_HANDLER(void)
 	int	lrf_frame;
 	alt_u8	i = 0;
 	alt_u8	c;
-	alt_u8	out_str[MAX_DBGSTR];
+	alt_u8	out_str[DBG_LINE];
 
 	if (debug_st.completed)
 	{
@@ -500,7 +500,7 @@ static void vsn_manual_fields(void)
 void bd_version(void)
 {
 	unsigned int	data;
-	unsigned char	out_str[MAX_DBGSTR];
+	unsigned char	out_str[DBG_LINE];
 
 //	DEBUG_CONTEXT *pDbg = (DEBUG_CONTEXT *)&debug_st;
 
@@ -540,7 +540,7 @@ void cnt_read(void)
 	unsigned int	offset_adc, offset_cnt;
 	unsigned int	min_cnt;
 	
-	unsigned char	out_str[MAX_DBGSTR];
+	unsigned char	out_str[DBG_LINE];
 
 //	DEBUG_CONTEXT *pDbg = (DEBUG_CONTEXT *)&debug_st;
     rsPutnPort0("\n") ;
@@ -623,7 +623,7 @@ void cont_stop(void)
 void dac_clk(void)
 {
 	unsigned int	data;
-	unsigned char	out_str[MAX_DBGSTR];
+	unsigned char	out_str[DBG_LINE];
 	
 	DEBUG_CONTEXT *pDbg = (DEBUG_CONTEXT *)&debug_st;
 	if (debug_st.argc > 2)
@@ -654,7 +654,7 @@ void dac_sram(void)
 {
 	alt_u16	i ;
 	unsigned int	addr, data;
-	unsigned char	out_str[MAX_DBGSTR];
+	unsigned char	out_str[DBG_LINE];
 	
 	DEBUG_CONTEXT *pDbg = (DEBUG_CONTEXT *)&debug_st;
 	if (debug_st.argc > 2)
@@ -887,7 +887,7 @@ void dac_trg(void)
 void ipm_read(void)
 {
 	unsigned int	data;
-	unsigned char	out_str[MAX_DBGSTR];
+	unsigned char	out_str[DBG_LINE];
 
 	DEBUG_CONTEXT *pDbg = (DEBUG_CONTEXT *)&debug_st;
 //    rsPutnPort0("\n\r IPM read test!") ;
@@ -1399,7 +1399,7 @@ void rng_cnt_read(void)
 	
 	unsigned int	offset_adc, offset_cnt;
 	alt_u16	j ;
-	unsigned char	out_str[MAX_DBGSTR];
+	unsigned char	out_str[DBG_LINE];
 
 	unsigned int	data, data_a, data_b;
 	
@@ -1508,7 +1508,7 @@ void rcnt_mask_clr(void)
 
 void rcv_offset(void)
 {
-	unsigned char	out_str[MAX_DBGSTR];
+	unsigned char	out_str[DBG_LINE];
 
 	DEBUG_CONTEXT *pDbg = (DEBUG_CONTEXT *)&debug_st;
 //    rsPutnPort0("\n\r Offset Setting!") ;
@@ -1529,7 +1529,7 @@ void reg_read(void)
 {
 	unsigned int	addr;
 	unsigned int	data;
-	unsigned char	out_str[MAX_DBGSTR];
+	unsigned char	out_str[DBG_LINE];
 
 	DEBUG_CONTEXT *pDbg = (DEBUG_CONTEXT *)&debug_st;
 //    rsPutnPort0("\n\r reg read test!") ;
@@ -1568,7 +1568,7 @@ void reg_write(void)
 void power_save(void)
 {
 	unsigned int	data;
-	unsigned char	out_str[MAX_DBGSTR];
+	unsigned char	out_str[DBG_LINE];
 	
 	DEBUG_CONTEXT *pDbg = (DEBUG_CONTEXT *)&debug_st;
 	data = str32hex(debug_st.argv[1]) ;
@@ -1591,7 +1591,7 @@ void power_save(void)
 // before dac {
 // before dac 	unsigned int	addr;
 // before dac 	unsigned int	data;
-// before dac 	unsigned char	out_str[MAX_DBGSTR];
+// before dac 	unsigned char	out_str[DBG_LINE];
 // before dac     rsPutnPort0("\n\r spi read !") ;
 // before dac 
 // before dac 	if (debug_st.argc > 2)
@@ -1614,7 +1614,7 @@ void spi_read(void)
 {
 	unsigned int	addr;
 	unsigned int	data;
-	unsigned char	out_str[MAX_DBGSTR];
+	unsigned char	out_str[DBG_LINE];
 //    rsPutnPort0("\n\r spi read !") ;
 
 	if (debug_st.argc > 2)
@@ -1656,7 +1656,7 @@ void spi_write(void)
 {
 	unsigned int	addr;
 	unsigned int	data;
-	unsigned char	out_str[MAX_DBGSTR];
+	unsigned char	out_str[DBG_LINE];
 
 	DEBUG_CONTEXT *pDbg = (DEBUG_CONTEXT *)&debug_st;
     rsPutnPort0("\n\r spi write !") ;
@@ -1716,7 +1716,7 @@ void txm_init(void)
 	alt_u8	i = 0;
 
 	unsigned int	data;
-	unsigned char	out_str[MAX_DBGSTR];	
+	unsigned char	out_str[DBG_LINE];	
 	unsigned int uart_rd;
 
 	DEBUG_CONTEXT *pDbg = (DEBUG_CONTEXT *)&debug_st;
@@ -1831,7 +1831,7 @@ void sw_shutdown_clr(void)
 //BME688 
 //BME688 	unsigned int	var1, var2, var3, sum, temp_val;
 //BME688 	
-//BME688 	unsigned char	out_str[MAX_DBGSTR];
+//BME688 	unsigned char	out_str[DBG_LINE];
 //BME688 
 //BME688 	DEBUG_CONTEXT *pDbg = (DEBUG_CONTEXT *)&debug_st;
 //BME688 //    rsPutnPort0("\n\r temp read !") ;
@@ -2002,7 +2002,7 @@ void tspi_read(void)
 {
 	unsigned int	addr;
 	unsigned int	data;
-	unsigned char	out_str[MAX_DBGSTR];
+	unsigned char	out_str[DBG_LINE];
 //    rsPutnPort0("\n\r t spi read !") ;
 
 	if (debug_st.argc > 2)
@@ -2043,7 +2043,7 @@ void tspi_write(void)
 void txm_align_uart1(void)
 {
 	unsigned int	a_data;
-	unsigned char	out_str[MAX_DBGSTR];
+	unsigned char	out_str[DBG_LINE];
 
 	DEBUG_CONTEXT *pDbg = (DEBUG_CONTEXT *)&debug_st;
 //    rsPutnPort0("\n\r TXM Align Setting!") ;
@@ -2086,7 +2086,7 @@ void txm_align_uart1(void)
 void txm_beam_uart1(void)
 {
 	unsigned int	a_data;
-	unsigned char	out_str[MAX_DBGSTR];
+	unsigned char	out_str[DBG_LINE];
 
 	DEBUG_CONTEXT *pDbg = (DEBUG_CONTEXT *)&debug_st;
 //    rsPutnPort0("\n\r TXM Beam Setting!") ;
@@ -2132,7 +2132,7 @@ void txm_hz_uart1(void)
 
 	unsigned int	a_data;
 	unsigned int	b_data;
-	unsigned char	out_str[MAX_DBGSTR];
+	unsigned char	out_str[DBG_LINE];
 
 	DEBUG_CONTEXT *pDbg = (DEBUG_CONTEXT *)&debug_st;
 //    rsPutnPort0("\n\r TXM Hz Setting!") ;
@@ -2211,7 +2211,7 @@ void volt_detect(void)
 	unsigned int	ltc_v4_h, ltc_v4_l, ltc_v4;
 	unsigned int	ltc_vcc_h, ltc_vcc_l, ltc_vcc;
 	
-	unsigned char	out_str[MAX_DBGSTR];
+	unsigned char	out_str[DBG_LINE];
 	DEBUG_CONTEXT *pDbg = (DEBUG_CONTEXT *)&debug_st;
 //    rsPutnPort0("\n\r Volt detec !") ;
 	mode = str32hex(debug_st.argv[1]) ;
@@ -2303,7 +2303,7 @@ void volt_detect(void)
 void host_power_save(void)
 {
 	unsigned int	data;
-	unsigned char	out_str[MAX_DBGSTR];
+	unsigned char	out_str[DBG_LINE];
 	
 	DEBUG_CONTEXT *pDbg = (DEBUG_CONTEXT *)&debug_st;
 	data = str32hex(debug_st.argv[2]) ;
@@ -2329,7 +2329,7 @@ void host_txm_hz_uart1(void)
 	unsigned int	mode;
 	unsigned int	a_data;
 	unsigned int	b_data;
-	unsigned char	out_str[MAX_DBGSTR];
+	unsigned char	out_str[DBG_LINE];
 
 	DEBUG_CONTEXT *pDbg = (DEBUG_CONTEXT *)&debug_st;
 
@@ -2394,7 +2394,7 @@ void host_txm_hz_uart1(void)
 void host_txm_beam_uart1(void)
 {
 	unsigned int	a_data;
-	unsigned char	out_str[MAX_DBGSTR];
+	unsigned char	out_str[DBG_LINE];
 
 	DEBUG_CONTEXT *pDbg = (DEBUG_CONTEXT *)&debug_st;
 
@@ -2427,7 +2427,7 @@ void host_txm_beam_uart1(void)
 void host_cmd(void)
 {
 	unsigned int	data;
-	unsigned char	out_str[MAX_DBGSTR];
+	unsigned char	out_str[DBG_LINE];
 
 	DEBUG_CONTEXT *pDbg = (DEBUG_CONTEXT *)&debug_st;
 //    rsPutnPort0("\n\r host cmd!") ;

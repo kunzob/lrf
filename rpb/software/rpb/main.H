@@ -44,6 +44,7 @@
 //260502 #define MAX_DBGARG			10
 #define MAX_DBGARG			100
 #define MAX_DBGSTR			1000 // 55
+#define DBG_LINE			128	// 261213: local print buffers (were MAX_DBGSTR = 1000 B of stack each)
 
 
 #define MAX_TXMSTR			1000 //m 14
